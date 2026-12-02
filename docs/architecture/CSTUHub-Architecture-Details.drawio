@@ -1,5 +1,5 @@
 <mxfile host="Electron" agent="CSTUHub final diagram build (from V4 drawio)">
-  <diagram id="cstuhub-final-details" name="CSTUHub Final (V7) — complete architecture">
+  <diagram id="cstuhub-architecture-details" name="CSTUHub Architecture — Details">
     <mxGraphModel dx="4285" dy="2679" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="5700" pageHeight="5550" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -83,7 +83,7 @@
         <mxCell id="backupsub" parent="1" style="text;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=top;spacing=3;fontFamily=Arial;fontSize=16;fontColor=#26374B;fontStyle=0;" value="cstuhub-documents-backup-&lt;br&gt;781485979426-ap-southeast-1" vertex="1">
           <mxGeometry height="50" width="240" x="1780" y="2509" as="geometry" />
         </mxCell>
-        <mxCell id="title" parent="1" style="text;html=1;whiteSpace=wrap;overflow=hidden;align=left;verticalAlign=top;spacing=3;fontFamily=Arial;fontSize=43;fontColor=#152C43;fontStyle=1;" value="CSTUHub / FINAL SYSTEM ARCHITECTURE (V7) · production 2 ธ.ค. 2569 · main@3260422" vertex="1">
+        <mxCell id="title" parent="1" style="text;html=1;whiteSpace=wrap;overflow=hidden;align=left;verticalAlign=top;spacing=3;fontFamily=Arial;fontSize=43;fontColor=#152C43;fontStyle=1;" value="CSTUHub / SYSTEM ARCHITECTURE (V1–V7) · production 2 ธ.ค. 2569 · main@3260422" vertex="1">
           <mxGeometry height="65" width="2900" x="65" y="400" as="geometry" />
         </mxCell>
         <mxCell id="mheading" parent="1" style="text;html=1;whiteSpace=wrap;overflow=hidden;align=left;verticalAlign=top;spacing=3;fontFamily=Arial;fontSize=25;fontColor=#26374B;fontStyle=1;" value="01  /  WEBSITE, API, IDENTITY &amp; RECORDS" vertex="1">
