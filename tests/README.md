@@ -63,6 +63,7 @@ The historical baseline above is retained for comparison. Current commands:
 | `npm run test:lambda` | Three Node Lambda handlers |
 | `npm run test:deployment` | Real isolated Git/ZIP packaging and mocked AWS release guards |
 | `npm run test:e2e` | Chromium browser workflows against local production HTML/JS |
+| `npm run test:proposals` | Internal proposal board across accounts (#287): MoU v1 → return → v2 → approve, deadlines, destinations; runs the real Python handler, so it needs the Python requirements |
 | `npm run test:ci` | All code suites followed by browser workflows |
 
 First install `npm ci`, the Python requirements above, and `npx playwright install chromium` (Linux CI uses `--with-deps`). `PYTHON` can select your virtual environment. Playwright builds `work.html` and starts its own loopback-only server. Browser API responses are deterministic fixtures; all external browser requests are blocked. These tests do not log in to TU, write AWS data or establish that live infrastructure is configured correctly.
@@ -71,7 +72,7 @@ Browser checks cover catalog filters/search/detail, Feedback submission with saf
 
 ZIP checks use a temporary Git repository, package committed Python source, import `backend.lambda_function.handler` from the ZIP, compare deterministic output, and reject dirty/invalid source or unsafe output paths. Release tests cover commit/handler identity, account/runtime/state, current main, backup-before-update, revision races, no-op and deployed hash mismatch. All four functions now have packaging checks; CI builds the real three Node ZIPs and verifies their handler imports with bundled production dependencies.
 
-CI runs on every PR and pushes to `main`/`SetupTest`/`AutoDeploymentLambda`. Both code and browser jobs must pass before packaging; production deployment additionally requires main and a non-PR event. Test jobs have no AWS credentials. Amplify preBuild runs frontend and Node Lambda tests before building. Full merge enforcement still requires repository branch protection to mark CI checks required; this change does not modify repository rules. The AutoDeploymentLambda update adds code deployment for the other three functions; see the deployment guide for mandatory one-time IAM/target setup.
+CI runs on every PR and pushes to `main`/`SetupTest`/`AutoDeploymentLambda`. The browser job runs `test:e2e` and then `test:proposals`. Both code and browser jobs must pass before packaging; production deployment additionally requires main and a non-PR event. Test jobs have no AWS credentials. Amplify preBuild runs frontend and Node Lambda tests before building. Full merge enforcement still requires repository branch protection to mark CI checks required; this change does not modify repository rules. The AutoDeploymentLambda update adds code deployment for the other three functions; see the deployment guide for mandatory one-time IAM/target setup.
 
 Updated old UI assertions follow separate public/work pages and the shared public Feedback component. API assertions reflect partner Feedback and scoped coordinator Inbox support while retaining cross-scope/author restrictions. A real regression found by the new tests was fixed: getPublicPartners now reads every DynamoDB scan page, handles absent Items, and excludes retired records.
 
