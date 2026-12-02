@@ -8,7 +8,7 @@
 
 | แผนภาพ | สิ่งที่แสดง |
 | --- | --- |
-| [CSTUHub-Architecture-Overview](CSTUHub-Architecture-Overview.drawio.png) ([drawio](CSTUHub-Architecture-Overview.drawio)) | ภาพรวม: WAF → Amplify → API Gateway → 4 Lambda → DynamoDB / S3, monitoring, backup, deploy และแถบการเชื่อมข้อมูล Partner → MoU/MoA → Activity/Exchange → Form Feedback → Overview + CSV |
+| [CSTUHub-Architecture-Overview](CSTUHub-Architecture-Overview.drawio.png) ([drawio](CSTUHub-Architecture-Overview.drawio)) | ภาพรวม: WAF → Amplify → API Gateway → 4 Lambda → DynamoDB / S3, monitoring, backup และ deploy |
 | [CSTUHub-Architecture-Details](CSTUHub-Architecture-Details.drawio.png) ([drawio](CSTUHub-Architecture-Details.drawio)) | ส่วน 01–05 (request path, identity, data, delivery, security/recovery) พร้อมค่าจริง และส่วน 06 public flow (V6) กับ data chain และกฎของ report (V7) |
 
 ค่าที่ติด `[LIVE 2 ธ.ค.]` ตรวจ configuration จริงด้วย `cstuhub-readonly` เมื่อ 2 ธ.ค. 2569 (deploy จาก `main@3260422`, ดู [aws-live-config-2026-12-02](../evidence/aws-live-config-2026-12-02.md)); `[CODE]` มาจากโค้ดใน repo Export PNG ใหม่หลังแก้ไข: `/Applications/draw.io.app/Contents/MacOS/draw.io -x -f png -s 1 -b 10 -o <ไฟล์>.drawio.png <ไฟล์>.drawio`
