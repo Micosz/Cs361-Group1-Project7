@@ -40,7 +40,10 @@ README นี้เป็นจุดเริ่มต้นของ repositor
 | **V1 · Public Collaboration Profile** | หน้าเว็บข้อมูลสาธารณะ ใช้ข้อมูลแบบ static และ S3 Static Website Hosting | [Design](docs/design/v1-design.md) · [Hosting ADR](docs/architecture/v1/ADR-001-v1-hosting.md) · [Architecture diagram](docs/architecture/v1/v1-architecture-diagram.png) · [Evidence](docs/evidence/v1-evidence.md) |
 | **V2 · Collaboration Repository** | ค้นหาและกรองข้อมูลสาธารณะ; เอกสารออกแบบเลือก Amplify, API Gateway, Lambda และ DynamoDB | [Hosting ADR](docs/architecture/v2/ADR-001-v2-hosting.md) · [Architecture diagram](docs/architecture/v2/v2-architecture-diagram.png) · [Evidence](docs/evidence/v2-evidence.md) |
 | **V3 · Secure Collaboration Workspace** | เอกสารครอบคลุม identity/session, role และ scope permissions, ข้อมูลภายใน, เอกสารส่วนตัว และ workflow ความร่วมมือ; แยก design baseline ออกจากผลที่ตรวจแล้ว | [Design](docs/design/v3-design.md) · [Hosting ADR](docs/architecture/v3/ADR-001-v3-hosting.md) · [Architecture diagram](docs/architecture/v3/v3-architecture-diagram.png) · [API routes](docs/architecture/v3/v3-api-routes.md) · [Deployment guide](docs/deployment/v3-deployment.md) · [Evidence](docs/evidence/v3-evidence.md) |
-| **V4 · Scale & Availability** | ภาพรวมความร่วมมือ กราฟสถานะ Stakeholder และสรุป Feedback ใน Inbox | [Design](docs/design/v4-design.md) · [Deployment guide](docs/deployment/v4-deployment.md) |
+| **V4 · Scale & Availability** | ย้ายไป AWS Singapore, ภาพรวมความร่วมมือและ Stakeholder, Feedback Inbox, นำเข้า Feedback จาก Excel/CSV, Exchange Admissions | [Design](docs/design/v4-design.md) · [Deployment guide](docs/deployment/v4-deployment.md) |
+| **V5 · Infrastructure as Code & Auto Deploy** | CloudFormation 3 stacks (trial) และ GitHub Actions OIDC deploy Lambda ทั้ง 4 ตัว | [Design](docs/design/v5-design.md) · [Trial & results](docs/deployment/v5-trial.md) · [Auto deploy](docs/deployment/node-lambda-autodeploy.md) |
+| **V6 · Performance & Cost** | รวม API หน้า Welcome (6 → 2 คำขอ), detail on-demand, session dedup; วัดก่อน–หลังและค่า AWS ต่อ 1,000 ครั้ง | [Performance](docs/evidence/v6-performance-259.md) · [Cost](docs/evidence/v6-aws-cost-262.md) |
+| **V7 · Integrated System** | Partner → MoU/MoA → Activity / Exchange → Feedback → Overview รายข้อตกลง + CSV, ทดสอบตามบทบาทและกรณี API ล่ม | [Expected results](docs/evidence/v7-expected-results.md) · [Role & outage tests](docs/evidence/v7-agreement-outcomes.md) |
 
 ## Architecture
 
@@ -50,9 +53,10 @@ README นี้เป็นจุดเริ่มต้นของ repositor
 | --- | --- |
 | V1 | Browser → static website บน Amazon S3 → ไฟล์ข้อมูลสาธารณะ |
 | V2 | Browser → AWS Amplify → API Gateway → Lambda → DynamoDB; มี public JSON backup ตามเอกสารรุ่นนั้น |
-| V3 | ดู design, API routes และ diagram ของ V3; เอกสารแยกส่วนที่เป็น baseline ออกจากผลตรวจ implementation/deployment |
+| V3 | เพิ่ม TU Auth + opaque session, RBAC/scope permissions และ S3 เอกสาร private |
+| V4–V7 (ปัจจุบัน) | Browser → CloudFront WAF → Amplify Hosting → (rewrite `/api/*`) API Gateway HTTP API → Lambda `CSTUHubAuth` (+ `tuAuthLogin`) → DynamoDB 6 ตาราง / S3 private ใน `ap-southeast-1`; โค้ด Lambda deploy อัตโนมัติจาก `main` |
 
-เริ่มจาก [สารบัญ Architecture](docs/architecture/README.md) เพื่อเทียบ ADR และ diagram โดยรุ่น
+เริ่มจาก [ADR Summary V1–V7](docs/architecture/ADR-summary.md) และ [Evidence Index](docs/evidence/README.md) แล้วดู [สารบัญ Architecture](docs/architecture/README.md) เพื่อเทียบ ADR และ diagram รายรุ่น
 
 ## Getting Started
 
@@ -65,10 +69,14 @@ npm run build
 python3 -m http.server 8000 --directory public
 ```
 
+ระบบที่ deploy: https://main.d1d0za87xu48iv.amplifyapp.com/ — บัญชีทดสอบของรายวิชาแสดงบนหน้า `/login.html` (`studenta`, `studentb`, `coordinatora`, `coordinatorb`, `staff`, `executive`, `employee`)
+
 เปิด [http://localhost:8000](http://localhost:8000) ใน browser; `npm run build` ตรวจว่าไฟล์หน้า Login ที่เผยแพร่มีอยู่ ส่วน static server ไม่ได้เปิด API, authentication หรือ AWS resources ในเครื่อง
 
 ## Documentation
 
+- [Evidence Index (รหัส E00–E32 สำหรับ Final Report)](docs/evidence/README.md)
+- [ADR Summary V1–V7](docs/architecture/ADR-summary.md)
 - [คู่มือ Deployment V4 — Singapore](docs/deployment/v4-deployment.md)
 
 - [เลือกเอกสารตามงานและเวอร์ชัน](docs/README.md)
@@ -101,7 +109,7 @@ URL บนเว็บเหมือนเดิม เช่น `/login/` แ�
 เพื่อให้ assets และลิงก์กลับหน้าหลักทำงานเหมือน `/login.html`; ให้แก้ไฟล์นี้ควบคู่กับ `public/login.html`
 ส่วน `npm run build` ใช้ตรวจว่าไฟล์ route มีอยู่
 
-Amplify เรียก `npm run build` ตาม `amplify.yml` และเผยแพร่ `public/` โดยตรง ไม่สร้าง `dist/`; คำสั่ง build ตรวจว่าไฟล์หน้า Login มีอยู่ ปัจจุบันไม่มี frontend test suite ใน `tests/` หรือคำสั่ง `npm test` ใน repository
+Amplify เรียก `npm run build` ตาม `amplify.yml` และเผยแพร่ `public/` โดยตรง ไม่สร้าง `dist/`; คำสั่ง build สร้าง `public/work.html` จาก `public/index.html` + `public/partials/work-home.html` และตรวจไฟล์หน้า Login
 Public catalog data is loaded from AWS APIs. Legacy JSON snapshots and the migration script have been removed; API failures show a retry message instead of static data. Backend tests are in `tests/backend/CSTUHubAuth/`.
 
 ## Tests

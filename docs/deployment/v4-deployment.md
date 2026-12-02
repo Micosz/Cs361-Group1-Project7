@@ -204,6 +204,8 @@ Release record ใน PR หรือบันทึกการปล่อย�
 
 ก่อนปล่อยงานที่เปลี่ยน monitoring ให้ตรวจ alarm thresholds, log retention และ SNS subscription ใน Singapore ว่ารับแจ้งเตือนได้จริง รายการเหล่านี้ไม่ได้ถูกสร้างโดย workflow deploy Auth
 
+สถานะ ณ 2 ธ.ค. 2569: alarm 10 ตัว (API 5xx, API latency และ Errors/Throttles ของ Lambda ทั้ง 4) ส่งไป SNS `CSTUHub-System-Alerts`, dashboard `CSTUHub-System-Monitoring-Singapore`, log retention ของ Lambda 90 วัน และ HTTP API stage `default` จำกัด rate 50 / burst 100 ดู `[E33]`
+
 | อาการ | ตรวจตามลำดับ |
 | --- | --- |
 | `FORBIDDEN` หลังอัปเดตหน้าเว็บ | บทบาท/scope/ความสัมพันธ์กับรายการ → รุ่น frontend และ Lambda → policy ของ application; ไม่เพิ่ม IAM เพื่อแก้ application permission โดยอัตโนมัติ |
@@ -239,7 +241,7 @@ WAF ที่ผูกกับ Amplify ป้องกันคำขอที�
 
 ### ย้อนกลับข้าม Region
 
-Sydney (`ap-southeast-2`) เป็นปลายทางเดิม ไม่ใช่ failover ที่พร้อมสลับอัตโนมัติ ตรวจทรัพยากรที่ยังเหลืออยู่ก่อนใช้แผนนี้ ไม่สร้าง WAF/monitoring เก่ากลับเพียงเพราะเอกสาร migration เดิมระบุไว้
+Sydney (`ap-southeast-2`) เป็นปลายทางเดิมของ V2–V3 ไม่ใช่ failover ที่พร้อมสลับอัตโนมัติ ผลตรวจวันที่ 2 ธ.ค. 2569 พบว่าไม่มีตาราง DynamoDB และ Lambda เหลือใน Sydney แล้ว ([aws-live-config-2026-12-02.md](../evidence/aws-live-config-2026-12-02.md) `[E33]`) การย้อนกลับข้าม Region จึงไม่ใช่การสลับ URL แต่คือการ migrate ใหม่ทั้งหมดตามข้อ 9 ไม่สร้าง WAF/monitoring เก่ากลับเพียงเพราะเอกสาร migration เดิมระบุไว้
 
 หากต้องกลับ Sydney ให้หยุดการเขียน กำหนดชุดข้อมูลล่าสุด ย้ายข้อมูลใหม่จาก Singapore พร้อม metadata และ mapping S3 VersionId ตรวจ environment/IAM/API/origin แล้วจึงสลับปลายทาง การเปลี่ยน URL กลับอย่างเดียวอาจทำให้ข้อมูลหายจากมุมมองผู้ใช้หรือแยกเป็นสองชุด
 
