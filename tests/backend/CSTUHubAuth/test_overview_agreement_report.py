@@ -143,6 +143,24 @@ class OverviewAgreementReportTests(unittest.TestCase):
         self.assertEqual(0, self.summary(body, 'MOA2')['commentCount'])
         self.assertEqual(3, data['exchanges']['confirmedStudents'])
 
+    def test_follow_up_topics_follow_the_selected_agreement(self):
+        _, mou = self.overview(agreementId='MOU1', **PERIOD)
+        self.assertEqual([('[V7] A1', 'เพิ่มเวลา')], [(r['title'], r['improvement'])
+                                                 for r in mou['data']['feedback']['followUp']])
+        _, moa = self.overview(agreementId='MOA2', **PERIOD)
+        self.assertEqual([], moa['data']['feedback']['followUp'])
+
+    def test_exchange_only_status_keeps_its_agreement_and_form_feedback(self):
+        # #266: 'ongoing' is an Exchange status; it must not drop the MoA and its form Feedback.
+        _, body = self.overview(agreementId='MOA2', status='ongoing', **PERIOD)
+        data = body['data']
+        self.assertEqual(['MOA2'], [r['id'] for r in data['agreementSummary']])
+        self.assertEqual(3, data['formFeedback']['responseCount'])
+        self.assertEqual(3, self.summary(body, 'MOA2')['confirmedStudents'])
+        _, done = self.overview(agreementId='MOA2', status='completed', **PERIOD)
+        self.assertEqual([], done['data']['agreementSummary'])
+        self.assertEqual(0, done['data']['formFeedback']['responseCount'])
+
     def test_report_never_exposes_student_identities(self):
         _, body = self.overview(agreementId='MOA2', **PERIOD)
         text = json.dumps(body)

@@ -694,4 +694,5 @@
 @container (max-width: 700px) {
     .overview-agreement-report { overflow-x: auto; }
     .overview-agreement-table th, .overview-agreement-table td { padding: 8px 4px; font-size: .85rem; }
-}
+}.overview-agreement-report h4 { margin: 1rem 0 .4rem; font-size: .95rem; color: #131827; }
+.overview-follow-up { margin: 0; padding-left: 1.2rem; color: #3d3f52; line-height: 1.6; }

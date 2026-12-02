@@ -26,6 +26,7 @@ COLLECTIONS = {'partners': 'partner', 'activities': 'activity',
                'agreements': 'agreement', 'exchanges': 'exchange'}
 NESTED = {'contacts': 'contact', 'history': 'history', 'documents': 'document', 'feedback': 'feedback', 'form-feedback': 'formFeedback'}
 UNSPECIFIED_AGREEMENT = 'ยังไม่ระบุข้อตกลง'
+EXCHANGE_ONLY_STATUSES = frozenset({'ongoing', 'completed', 'cancelled'})
 
 
 @dataclass(frozen=True)
@@ -520,11 +521,15 @@ class PermissionGateway:
                 ids = row.get('partnerIds') if isinstance(row.get('partnerIds'), list) else []
             return any(isinstance(item, str) and item in visible_partner_ids for item in ids)
 
-        agreements = [row for row in authorized('agreement')
-                      if ('status' not in query or row.get('status') == query['status'])
-                      and in_period('agreement', row) and related_to_selected_stakeholder('agreement', row)
-                      and (not selected_agreement or row['id'] == selected_agreement)]
-        selected_agreement_ids = {row['id'] for row in agreements}
+        candidate_agreements = [row for row in authorized('agreement')
+                                if in_period('agreement', row) and related_to_selected_stakeholder('agreement', row)
+                                and (not selected_agreement or row['id'] == selected_agreement)]
+        # `status` holds either an agreement status or an Exchange status ('draft' is both).
+        # An Exchange-only status (ongoing/completed/cancelled) must not empty the agreement
+        # list, or the selected Exchanges lose their agreement and their form Feedback (#266).
+        exchange_only_status = query.get('status') in EXCHANGE_ONLY_STATUSES
+        agreements = [row for row in candidate_agreements
+                      if 'status' not in query or exchange_only_status or row.get('status') == query['status']]
         agreement_scope = {row['id']: row.get('scopeId') for row in agreements}
 
         def linked_agreements(kind, row):
@@ -542,6 +547,12 @@ class PermissionGateway:
                      if ('status' not in query or row.get('status') == query['status'])
                      and in_period('exchange', row) and related_to_selected_stakeholder('exchange', row)
                      and (not selected_agreement or linked_agreements('exchange', row))]
+        if exchange_only_status:
+            # Keep only the agreements the status-filtered Exchanges belong to.
+            linked = {(row.get('scopeId'), aid) for row in exchanges for aid in linked_agreements('exchange', row)}
+            agreements = [row for row in agreements if (row.get('scopeId'), row['id']) in linked]
+            agreement_scope = {row['id']: row.get('scopeId') for row in agreements}
+        selected_agreement_ids = {row['id'] for row in agreements}
 
         from .. import overview_admissions
         admissions_ready = overview_admissions.available(self.repository)
@@ -724,7 +735,10 @@ class PermissionGateway:
             'outcomes': {'count': len(outcomes), 'records': outcomes[:5]},
             'feedback': {'count': len(feedback), 'bySource': counts(feedback, 'sourceType'),
                          'withImprovement': sum(bool(row.get('improvement')) for row in feedback),
-                         'latest': feedback[:5]},
+                         'latest': feedback[:5],
+                         # #265: follow-up topics = latest improvement suggestions (text only, no respondent).
+                         'followUp': [{'title': row['parentTitle'], 'improvement': row['improvement'], 'date': row['date']}
+                                      for row in feedback if row['improvement']][:5]},
             'formFeedback': {
                 'batchCount': len(form_batches),
                 'responseCount': sum(b['responseCount'] for b in form_batches),

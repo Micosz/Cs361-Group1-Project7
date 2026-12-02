@@ -56,6 +56,7 @@
     const filterLabels = {scopeId: 'ขอบเขต', stakeholderType: 'ประเภท Stakeholder', activityType: 'ประเภทกิจกรรม',
         status: 'สถานะ', startDate: 'ตั้งแต่วันที่', endDate: 'ถึงวันที่', agreementId: 'ข้อตกลง'};
     // null means the server could not read admission results; never show it as zero.
+    const followUpLabel = 'ประเด็น Feedback ที่ต้องติดตาม (ล่าสุดไม่เกิน 5 รายการ)';
     const studentCount = value => (Number.isInteger(value) ? value : '—');
     function csvCell(value) {
         const textValue = String(value ?? '');
@@ -93,6 +94,7 @@
             rows.push([group, 'Feedback ชุดแบบฟอร์ม', unspecified.batchCount || 0]);
             rows.push([group, 'Feedback คำตอบจากแบบฟอร์ม', unspecified.responseCount || 0]);
         }
+        for (const item of data.feedback?.followUp || []) rows.push([followUpLabel, item.title, item.improvement]);
         rows.push(['Feedback', 'ทั้งหมด', data.feedback?.count || 0]);
         rows.push(['Feedback', 'มีข้อเสนอแนะเพื่อปรับปรุง', data.feedback?.withImprovement || 0]);
         for (const [type, count] of countRows(data.stakeholders?.byType)) rows.push(['Stakeholder', labels[type] || type, count]);
@@ -166,6 +168,15 @@
         }
         table.appendChild(body);
         section.appendChild(table);
+        section.appendChild(text('h4', followUpLabel));
+        const topics = data.feedback?.followUp || [];
+        if (topics.length) {
+            const list = text('ul', undefined, 'overview-follow-up');
+            for (const item of topics) list.appendChild(text('li', `${item.title || 'ไม่ระบุงาน'} · ${item.improvement}`));
+            section.appendChild(list);
+        } else {
+            section.appendChild(text('p', 'ยังไม่มีข้อเสนอแนะเพื่อปรับปรุงตามตัวกรอง', 'overview-muted'));
+        }
         section.appendChild(text('p', 'นับนักศึกษาที่ผ่านและกดยืนยันสิทธิ์แล้ว (หรือรอบที่ไม่ต้องยืนยัน) ไม่ซ้ำคน; ผู้ที่ยังไม่ยืนยันแสดงแยกและไม่นับรวม; Feedback ที่ยังไม่ระบุข้อตกลงไม่บวกเข้าฉบับใด', 'overview-muted'));
         return section;
     }
@@ -493,16 +504,28 @@
                 drawDoughnut(canvas, rows, block, '62%');
             }
         }
-        async function load() {
-            const current = ++requestNumber; statusText.dataset.state = 'loading'; statusText.textContent = 'กำลังโหลดข้อมูลสรุป'; download.disabled = true;
+        function selectedQuery() {
             const query = new URLSearchParams();
             for (const input of [scope.input, agreement.input, stakeholderType.input, activityType.input, status.input, start, end]) if (input.value) query.set(input.name, input.value);
+            return query;
+        }
+        // CSV must match what is on screen: pause export while filters differ from the shown result.
+        let appliedQuery = '';
+        function syncExport() {
+            if (statusText.dataset.state !== 'ready') return;
+            const changed = selectedQuery().toString() !== appliedQuery;
+            download.disabled = changed;
+            statusText.textContent = changed ? 'กดแสดงผลเพื่อใช้ตัวกรองและส่งออก CSV' : 'แสดงเฉพาะข้อมูลในขอบเขตที่คุณมีสิทธิ์';
+        }
+        async function load() {
+            const current = ++requestNumber; statusText.dataset.state = 'loading'; statusText.textContent = 'กำลังโหลดข้อมูลสรุป'; download.disabled = true;
+            const query = selectedQuery();
             try {
                 const response = await window.CstuAuth.request('/overview' + (query.size ? '?' + query.toString() : ''));
                 if (current !== requestNumber) return;
                 result = response?.data;
                 if (!result || result.role !== role || !result.stakeholders || !result.activities || !result.agreements || !result.exchanges || !result.feedback) throw Error('ข้อมูลสรุปไม่ครบ');
-                drawPane(); statusText.dataset.state = 'ready'; statusText.textContent = 'แสดงเฉพาะข้อมูลในขอบเขตที่คุณมีสิทธิ์'; download.disabled = false;
+                drawPane(); statusText.dataset.state = 'ready'; appliedQuery = query.toString(); syncExport();
             } catch (error) {
                 if (current !== requestNumber) return;
                 if (error.status === 401) { location.replace('login.html'); return; }
@@ -511,6 +534,8 @@
                 statusText.dataset.state = 'error'; statusText.textContent = 'ไม่สามารถโหลดภาพรวมได้';
             }
         }
+        filters.addEventListener?.('input', syncExport);
+        filters.addEventListener?.('change', syncExport);
         filters.addEventListener('submit', event => { event.preventDefault(); load(); });
         filters.addEventListener('reset', () => setTimeout(load, 0));
         download.onclick = () => { if (result) exportCsv(result); };

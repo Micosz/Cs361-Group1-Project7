@@ -373,6 +373,13 @@ class FormFeedbackReportTests(unittest.TestCase):
         by_agr = {row['id']: row['responseCount'] for row in both_active['byAgreement']}
         self.assertEqual({mou1['id']: 3, mou2['id']: 2}, by_agr)
         self.assertEqual(2, len(both_active['batches']))
+        ongoing = self.call('/api/overview?status=ongoing')[1]['data']
+        self.assertEqual(1, ongoing['exchanges']['count'])
+        self.assertEqual(2, ongoing['formFeedback']['responseCount'])
+        self.assertEqual([mou2['id']], [row['id'] for row in ongoing['formFeedback']['byAgreement']])
+        self.assertEqual([ex_body['data']['id']],
+                         [row['id'] for row in ongoing['formFeedback']['batches']])
+        self.assertEqual(0, self.call('/api/overview?status=completed')[1]['data']['formFeedback']['responseCount'])
         both_expired = self.call('/api/overview?status=expired')[1]['data']['formFeedback']
         self.assertEqual(0, both_expired['batchCount'])
         self.assertEqual(0, both_expired['responseCount'])
