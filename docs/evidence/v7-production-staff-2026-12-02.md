@@ -44,7 +44,19 @@ CSV เก็บจากข้อมูลที่ปุ่ม "ส่งอ�
 
 - **นักศึกษายืนยันสิทธิ์ของ MoA**: ใบสมัคร S1–S3 ยังไม่ได้สร้างบนระบบจริง (§3 ของ v7-expected-results ระบุว่าต้องใช้บัญชีนักศึกษา TU) ผลจริง 0 จึงสอดคล้องกับข้อมูลที่มีอยู่ ตรรกะการนับ `confirmedAt` ยืนยันด้วยเทสต์อัตโนมัติ (`test_overview_agreement_report.py`) และ E2E แบบ mocked ใน [v7-agreement-outcomes.md](v7-agreement-outcomes.md)
 
-## 3. ไฟล์
+## 3. บัญชี Executive (รอบ 3)
+
+ทีม login บัญชีทดลอง `executive` เอง (2 ธ.ค. 2569 ประมาณ 16:10–16:20 UTC, โค้ดเดียวกัน) แล้วทำขั้นตอนเดียวกันที่หน้า "ภาพรวมความร่วมมือ" ช่วง 2026-11-01 – 2027-03-31
+
+| ตัวกรอง | ผลของ Executive | เทียบกับ Staff รอบ 2 |
+| --- | --- | --- |
+| MoU ฉบับที่ 1 | กิจกรรม 2, ยืนยันสิทธิ์ 0, ผ่านแต่ยังไม่ยืนยัน 0, ความคิดเห็น 0, แบบฟอร์ม 1 · 3 | ตรง ✅ |
+| MoA ฉบับที่ 2 | กิจกรรม 0, ยืนยันสิทธิ์ 0, แบบฟอร์ม 1 · 2 | ตรง ✅ |
+| ทุกข้อตกลง | MoU 1 = 1 · 3, MoA 2 = 1 · 2, ยังไม่ระบุข้อตกลง ความคิดเห็น 3 · แบบฟอร์ม 2 · 7 | ตรง ✅ |
+| CSV MoU ฉบับที่ 1 | ต่างจากของ Staff เฉพาะแถว `"รายงาน","บทบาท"` = `executive`; ไม่มีชื่อหรือรหัสนักศึกษา | ตรง ✅ |
+| `GET /api/auth/session` | 200, `Cache-Control: no-store` | ✅ |
+
+## 4. ไฟล์
 
 ไฟล์ทั้งหมดอยู่ใน `assets/v7/production-2026-12-02/`
 
@@ -56,8 +68,9 @@ CSV เก็บจากข้อมูลที่ปุ่ม "ส่งอ�
 | 2 MoU 1 | [staff-mou1-term-after-form-import.jpg](assets/v7/production-2026-12-02/staff-mou1-term-after-form-import.jpg) | [CSV](assets/v7/production-2026-12-02/cstuhub-overview-agreement-256dbd2c443e_2026-11-01_2027-03-31_after-form-import.csv) (`4a4a4e9b…`) |
 | 2 MoA 2 | [staff-moa2-term-after-form-import.jpg](assets/v7/production-2026-12-02/staff-moa2-term-after-form-import.jpg) | [CSV](assets/v7/production-2026-12-02/cstuhub-overview-agreement-41d7f6449bf1_2026-11-01_2027-03-31_after-form-import.csv) (`24ff7744…`) |
 | 2 ทุกข้อตกลง | [staff-all-agreements-term-after-form-import.jpg](assets/v7/production-2026-12-02/staff-all-agreements-term-after-form-import.jpg) | — |
+| 3 Executive MoU 1 | [executive-mou1-term.jpg](assets/v7/production-2026-12-02/executive-mou1-term.jpg) | [CSV](assets/v7/production-2026-12-02/executive-overview-agreement-256dbd2c443e_2026-11-01_2027-03-31.csv) (`fc1111b1…`) |
 
-## 4. ยังไม่ได้ทดสอบบนระบบจริง
+## 5. ยังไม่ได้ทดสอบบนระบบจริง
 
-- Executive เปิด Overview, Coordinator เห็นเฉพาะงานที่ได้รับมอบหมายและเปิด Overview ไม่ได้ (ต้อง login บัญชี `executive` / `coordinatora`)
+- Coordinator เห็นเฉพาะงานที่ได้รับมอบหมายและเปิด Overview ไม่ได้ (ต้อง login บัญชี `coordinatora`)
 - ใบสมัคร Exchange S1–S3 และการยืนยันสิทธิ์ (ต้องใช้บัญชีนักศึกษา)
