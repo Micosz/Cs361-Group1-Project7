@@ -26,6 +26,7 @@
 | E05 | **ADR Summary V1–V7** และ V7 diagram พร้อม trust boundaries | D | [ADR-summary.md](../architecture/ADR-summary.md) · [V7 diagram (§4)](v7-agreement-outcomes.md#4-ทบทวนสถาปัตยกรรม-aws-ของรุ่นที่สาธิต) |
 | E06 | Decision: ย้ายไป Singapore และไม่เพิ่ม VPC / Multi-AZ | G/A | [#191](https://github.com/Micosz/Cs361-Group1-Project7/issues/191) |
 | E07 | V4 deployment guide + Route 53 ไม่ติดตั้ง | D/G | [v4-deployment.md](../deployment/v4-deployment.md) · [#189](https://github.com/Micosz/Cs361-Group1-Project7/issues/189) |
+| E34 | **แผนภาพ Final V1–V7** (draw.io + PNG/SVG) ตรงกับผลตรวจ AWS [E33] | D/A | [docs/architecture/final/](../architecture/final/README.md) · [V7 png](../architecture/final/v7-architecture-final.drawio.png) |
 | E08 | V5 IaC architecture + ขอบเขต stack | D | [v5-iac.drawio](../architecture/v5/v5-iac.drawio) · [v5-iac.md](../architecture/v5/v5-iac.md) · [v5-design.md](../design/v5-design.md) |
 
 ## V5 — Infrastructure & Deployment Automation
