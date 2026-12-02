@@ -11,6 +11,8 @@
 | **V3 · Secure Collaboration Workspace** | [Design baseline](design/v3-design.md#design-baseline) | [Hosting ADR](architecture/v3/ADR-001-v3-hosting.md), [Architecture diagram](architecture/v3/v3-architecture-diagram.png), [API routes](architecture/v3/v3-api-routes.md), [Deployment guide](deployment/v3-deployment.md), [Evidence](evidence/v3-evidence.md) |
 | **V4 · Scale & Availability** | [Design](design/v4-design.md) | [Deployment guide](deployment/v4-deployment.md), [Data guide](data/data-guide.md), [Architecture index](architecture/README.md)  [Form feedback import](design/v4/form-feedback-import.md), [In-app manual](design/v4/in-app-manual.md) |
 | **V5 · Infrastructure as Code** | [Design](design/v5-design.md) | [Improvement of V5](design/v5-improvements.md), [คู่มือสร้างชุดทดลอง](deployment/v5-trial.md), [Auto Deploy](deployment/node-lambda-autodeploy.md), [Architecture](architecture/v5/v5-iac.drawio) |
+| **V6 · Performance & Cost** | [Baseline & before–after](evidence/v6-performance-259.md) | [API dedup](evidence/v6-api-dedup-260.md), [Single load](evidence/v6-welcome-single-load-261.md), [AWS cost](evidence/v6-aws-cost-262.md) |
+| **V7 · Integrated System** | [Expected results](evidence/v7-expected-results.md) | [Feedback import #264](evidence/v7-issue-264-feedback-report.md), [Role & outage tests #266](evidence/v7-agreement-outcomes.md) |
 
 ## เอกสารข้ามเวอร์ชันและการทำงานกับ source ปัจจุบัน
 
@@ -22,6 +24,8 @@
 | ดูภาพและเหตุผลการออกแบบแยกตามรุ่น | [Architecture index](architecture/README.md) |
 
 ## หลักฐานแยกตามเวอร์ชัน
+
+- **[Evidence Index](evidence/README.md)** — รหัส `[Exx]` ที่ Final Report อ้างถึง · [ADR Summary V1–V7](architecture/ADR-summary.md)
 
 - [V1 Evidence](evidence/v1-evidence.md)
 - [V2 Evidence](evidence/v2-evidence.md)
