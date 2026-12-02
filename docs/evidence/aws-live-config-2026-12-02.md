@@ -73,3 +73,4 @@ Production สร้างด้วยมือตั้งแต่ V2–V4 แ
 - `us-east-1` ใช้ได้เฉพาะบริการ global (WAF ของ CloudFront) เพราะ SCP ของ organization
 - ไม่มี CloudFormation stack ที่ active
 - ของจาก trial #246 ที่ยังเหลือ (ข้อมูลจำลอง): ตาราง `cstuhub-iac-246nov08-{business,identity-links,partners,users}` และ secret `cstuhub-iac-246nov08/auth`; bucket ของ trial ไม่พบแล้ว ณ เวลาตรวจ
+- หลังทีมยืนยัน (2 ธ.ค. 2569 ประมาณ 15:48 UTC): ลบตาราง trial ทั้ง 4 แล้ว (`list-tables` เหลือเฉพาะ `CSTUHub-*` 6 ตาราง) และ secret มี `DeletedDate` (ระยะกู้คืน 7 วัน); bucket `cstuhub-private-documents-…` และ `cstuhub-documents-backup-…` ยังอยู่

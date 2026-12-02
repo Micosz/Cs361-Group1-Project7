@@ -181,4 +181,4 @@ Template ใน `infra/` ใช้กับชุดทดลองเท่า�
 | Deletion protection | ไม่กำหนด | เปิด 6 ตาราง |
 | Alarms, SNS, dashboard, S3 replication, WAF | ไม่มีใน template | มีอยู่ |
 
-ของจาก trial #246 ที่ยังเหลือ ณ วันตรวจ: ตาราง `cstuhub-iac-246nov08-{business,identity-links,partners,users}` และ secret `cstuhub-iac-246nov08/auth` (bucket ของ trial ไม่พบแล้ว) รายละเอียดใน [aws-live-config-2026-12-02.md](../evidence/aws-live-config-2026-12-02.md) `[E33]`
+ของจาก trial #246 ที่เหลือ ณ วันตรวจ คือตาราง `cstuhub-iac-246nov08-{business,identity-links,partners,users}` และ secret `cstuhub-iac-246nov08/auth` (bucket ของ trial ไม่พบแล้ว) ทีมยืนยันให้ลบ และลบตารางทั้ง 4 แล้ววันที่ 2 ธ.ค. 2569 ส่วน secret ตั้งลบโดยมีระยะกู้คืน 7 วัน หลังลบตรวจซ้ำแล้วว่าตาราง `CSTUHub-*` ทั้ง 6 และ bucket เอกสาร/backup ยังอยู่ครบ รายละเอียดใน [aws-live-config-2026-12-02.md](../evidence/aws-live-config-2026-12-02.md) `[E33]`
