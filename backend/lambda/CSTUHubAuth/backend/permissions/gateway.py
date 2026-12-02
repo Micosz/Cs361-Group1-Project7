@@ -26,6 +26,7 @@ COLLECTIONS = {'partners': 'partner', 'activities': 'activity',
                'agreements': 'agreement', 'exchanges': 'exchange'}
 NESTED = {'contacts': 'contact', 'history': 'history', 'documents': 'document', 'feedback': 'feedback', 'form-feedback': 'formFeedback'}
 UNSPECIFIED_AGREEMENT = 'ยังไม่ระบุข้อตกลง'
+EXCHANGE_ONLY_STATUSES = frozenset({'ongoing', 'completed', 'cancelled'})
 
 
 @dataclass(frozen=True)
@@ -520,36 +521,47 @@ class PermissionGateway:
                 ids = row.get('partnerIds') if isinstance(row.get('partnerIds'), list) else []
             return any(isinstance(item, str) and item in visible_partner_ids for item in ids)
 
-        choices = sorted(authorized('agreement'), key=lambda row: (row.get('title') or '', row['id']))
-        candidates = [row for row in choices if (not selected_agreement or row['id'] == selected_agreement)
-                      and in_period('agreement', row) and related_to_selected_stakeholder('agreement', row)]
-        eligible = {(row['scopeId'], row['id']) for row in candidates}
-        status = query.get('status')
-        agreement_matches = {(row['scopeId'], row['id']) for row in candidates
-                             if not status or row.get('status') == status}
+        candidate_agreements = [row for row in authorized('agreement')
+                                if in_period('agreement', row) and related_to_selected_stakeholder('agreement', row)
+                                and (not selected_agreement or row['id'] == selected_agreement)]
+        # `status` holds either an agreement status or an Exchange status ('draft' is both).
+        # An Exchange-only status (ongoing/completed/cancelled) must not empty the agreement
+        # list, or the selected Exchanges lose their agreement and their form Feedback (#266).
+        exchange_only_status = query.get('status') in EXCHANGE_ONLY_STATUSES
+        agreements = [row for row in candidate_agreements
+                      if 'status' not in query or exchange_only_status or row.get('status') == query['status']]
+        agreement_scope = {row['id']: row.get('scopeId') for row in agreements}
 
-        def linked_to(row, agreement_ids, keys):
-            return any((row['scopeId'], key) in keys for key in agreement_ids if isinstance(key, str))
+        def linked_agreements(kind, row):
+            """Agreement IDs a work row names, kept only when the agreement is visible and in the same scope."""
+            raw = row.get('agreementIds') if kind == 'activity' else [row.get('agreementId')]
+            raw = raw if isinstance(raw, list) else []
+            return [aid for aid in dict.fromkeys(raw)
+                    if isinstance(aid, str) and agreement_scope.get(aid) == row.get('scopeId')]
 
         activities = [row for row in authorized('activity')
                       if ('activityType' not in query or row.get('type') == query['activityType'])
                       and in_period('activity', row) and related_to_selected_stakeholder('activity', row)
-                      and (not (selected_agreement or status)
-                           or linked_to(row, row.get('agreementIds') or [], agreement_matches))]
-        exchanges = []
-        for row in authorized('exchange'):
-            if not in_period('exchange', row) or not related_to_selected_stakeholder('exchange', row):
-                continue
-            key = (row['scopeId'], row.get('agreementId'))
-            if selected_agreement and key not in eligible:
-                continue
-            if not status or row.get('status') == status or key in agreement_matches:
-                exchanges.append(row)
-        exchange_links = {(row['scopeId'], row.get('agreementId')) for row in exchanges}
-        included_agreements = agreement_matches | exchange_links
-        agreements = [row for row in candidates if (row['scopeId'], row['id']) in included_agreements]
-        from ..admissions import enrolled_student_count
-        enrolled = enrolled_student_count(self.repository, exchanges)
+                      and (not selected_agreement or linked_agreements('activity', row))]
+        exchanges = [row for row in authorized('exchange')
+                     if ('status' not in query or row.get('status') == query['status'])
+                     and in_period('exchange', row) and related_to_selected_stakeholder('exchange', row)
+                     and (not selected_agreement or linked_agreements('exchange', row))]
+        if exchange_only_status:
+            # Keep only the agreements the status-filtered Exchanges belong to.
+            linked = {(row.get('scopeId'), aid) for row in exchanges for aid in linked_agreements('exchange', row)}
+            agreements = [row for row in agreements if (row.get('scopeId'), row['id']) in linked]
+            agreement_scope = {row['id']: row.get('scopeId') for row in agreements}
+        selected_agreement_ids = {row['id'] for row in agreements}
+
+        from .. import overview_admissions
+        admissions_ready = overview_admissions.available(self.repository)
+        admission_buckets = overview_admissions.summarize(self.repository, exchanges) if admissions_ready else {}
+
+        def student_counts(exchange_ids):
+            if not admissions_ready:
+                return None, None
+            return overview_admissions.totals(admission_buckets, exchange_ids)
 
         def counts(rows, field):
             result = {}
@@ -594,11 +606,17 @@ class PermissionGateway:
         visible_parents = {(kind, row['id']): row for kind, rows in (
             ('activity', activities), ('exchange', exchanges)) for row in rows}
         include_partner_feedback = not selected_agreement and 'activityType' not in query and 'status' not in query
-        if include_partner_feedback:
-            visible_parents.update({('partner', row['id']): row for row in partners})
+        partner_map = {row['id']: row for row in partners} if include_partner_feedback else {}
         for row in self.repository.list('feedback', context, None):
             parent_kind, parent_id = row.get('parentType'), row.get('parentId')
             if row.get('origin') == 'web' and publicly_hidden(row) and not matching_roles(context, {'scopeId': row.get('scopeId')}) & MODERATOR_ROLES:
+                continue
+            if parent_kind == 'partner':
+                p_row = partner_map.get(parent_id)
+                if (p_row and allowed_roles(context, 'feedback', 'read', row, p_row)
+                        and (not start or (valid_day(row.get('occurredOn')) and row['occurredOn'] >= start))
+                        and (not end or (valid_day(row.get('occurredOn')) and row['occurredOn'] <= end))):
+                    unspecified_stats['commentCount'] += 1
                 continue
             parent = visible_parents.get((parent_kind, parent_id))
             if not parent or not allowed_roles(context, 'feedback', 'read', row, parent):
@@ -620,16 +638,28 @@ class PermissionGateway:
                              'sourceType': item.get('sourceType', ''),
                              'parentType': parent_kind,
                              'parentId': parent_id,
-                             'parentTitle': parent.get('title') or parent.get('name', ''),
+                             'parentTitle': parent.get('title', ''),
                              'comment': item.get('comment', '')[:500],
                              'improvement': item.get('improvement', '')[:500],
                              **links})
         feedback.sort(key=lambda row: row.get('date') or '', reverse=True)
 
+        selected_status = query.get('status')
+        filtering_by_agreement = bool(selected_agreement) or ('status' in query)
+        form_parents = dict(visible_parents)
+        if selected_status in {'active', 'expired', 'terminated'}:
+            for row in authorized('exchange'):
+                if (in_period('exchange', row)
+                        and related_to_selected_stakeholder('exchange', row)
+                        and row.get('agreementId') in selected_agreement_ids):
+                    form_parents[('exchange', row['id'])] = row
+        if include_partner_feedback:
+            for row in partners:
+                form_parents[('partner', row['id'])] = row
         form_batches = []
         for row in self.repository.list('formFeedback', context, None):
             parent_kind, parent_id = row.get('parentType'), row.get('parentId')
-            parent = visible_parents.get((parent_kind, parent_id))
+            parent = form_parents.get((parent_kind, parent_id))
             if not parent or not allowed_roles(context, 'formFeedback', 'read', row, parent):
                 continue
             if parent_kind == 'partner' and (start or end):
@@ -638,6 +668,8 @@ class PermissionGateway:
                     continue
             valid_agreements = self._parent_agreements(parent, agreement_cache)
             matched_agreements = [agr for agr in valid_agreements if agr['id'] in agreement_stats]
+            if filtering_by_agreement and not matched_agreements:
+                continue
             item = project(context, 'formFeedback', row, parent)
             links = self._feedback_links(context, parent, partner_cache, agreement_cache)
             resp_count = int(item.get('responseCount', 0))
@@ -670,27 +702,42 @@ class PermissionGateway:
             if isinstance(src, str) and src:
                 form_by_source[src] = form_by_source.get(src, 0) + batch['responseCount']
 
+        # #265: one row per agreement answering "how many activities, how many
+        # confirmed Exchange students, and which Feedback" under the same filters.
+        agreement_summary = []
+        for agr in agreement_stats.values():
+            agr_activities = [row for row in activities if agr['id'] in linked_agreements('activity', row)]
+            agr_exchanges = [row for row in exchanges if agr['id'] in linked_agreements('exchange', row)]
+            confirmed, awaiting = student_counts([row['id'] for row in agr_exchanges])
+            agreement_summary.append({
+                **agr,
+                'activityCount': len(agr_activities),
+                'exchangeCount': len(agr_exchanges),
+                'confirmedStudents': confirmed,
+                'awaitingConfirmation': awaiting,
+            })
+        total_confirmed, total_awaiting = student_counts([row['id'] for row in exchanges])
+
         result = {
             'role': role,
             'filters': {key: query[key] for key in sorted(query)},
-            'linkedActivities': [{'title': row.get('title', ''), 'date': row.get('periodDate', '')}
-                                 for row in sorted(activities, key=lambda r: (r.get('periodDate') or '', r['id']))]
-                                if selected_agreement else [],
             'availableScopes': scopes,
-            'availableAgreements': [{'id': a['id'], 'title': a.get('title', ''), 'scopeId': a['scopeId']}
-                                    for a in choices],
             'stakeholders': {'count': len(partners), 'byType': counts(partners, 'type')},
             'partners': {'count': len(partners), 'byType': counts(partners, 'type')},
             'activities': {'count': len(activities), 'byType': counts(activities, 'type'),
                            'outcomesRecorded': sum(isinstance(row.get('outcomeSummary'), str) and bool(row['outcomeSummary'].strip()) for row in activities)},
             'agreements': {'count': len(agreements), 'statuses': counts(agreements, 'status')},
-            'exchanges': {'count': len(exchanges), 'enrolledStudents': enrolled, 'statuses': counts(exchanges, 'status'),
-                          'outcomesRecorded': sum(isinstance(row.get('outcomeSummary'), str) and bool(row['outcomeSummary'].strip()) for row in exchanges)},
+            'exchanges': {'count': len(exchanges), 'statuses': counts(exchanges, 'status'),
+                          'outcomesRecorded': sum(isinstance(row.get('outcomeSummary'), str) and bool(row['outcomeSummary'].strip()) for row in exchanges),
+                          'confirmedStudents': total_confirmed,
+                          'awaitingConfirmation': total_awaiting},
+            'agreementSummary': agreement_summary,
             'outcomes': {'count': len(outcomes), 'records': outcomes[:5]},
             'feedback': {'count': len(feedback), 'bySource': counts(feedback, 'sourceType'),
                          'withImprovement': sum(bool(row.get('improvement')) for row in feedback),
                          'latest': feedback[:5],
-                         'followUp': [{'title': row['parentTitle'], 'improvement': row['improvement']}
+                         # #265: follow-up topics = latest improvement suggestions (text only, no respondent).
+                         'followUp': [{'title': row['parentTitle'], 'improvement': row['improvement'], 'date': row['date']}
                                       for row in feedback if row['improvement']][:5]},
             'formFeedback': {
                 'batchCount': len(form_batches),

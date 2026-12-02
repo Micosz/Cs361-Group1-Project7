@@ -155,7 +155,7 @@ class V7FeedbackFixture:
         for rid, students in [('round-term', [('student-a', True), ('student-b', True), ('student-pending', False)]),
                               ('round-repeat', [('student-a', True)])]:
             rows[rid] = dict(id=rid, scopeId=SCOPE, scopeEntity=SCOPE + '#exchangeRound', entityType='exchangeRound',
-                             exchangeId=exchange['id'], version=1)
+                             exchangeId=exchange['id'], needsConfirmation=True, version=1)
             for student, enrolled in students:
                 key = rid + '-' + student
                 rows[key] = dict(id=key, scopeId=SCOPE, scopeEntity=rid + '#exchangeApplication',
