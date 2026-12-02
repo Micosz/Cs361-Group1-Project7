@@ -56,7 +56,22 @@ CSV เก็บจากข้อมูลที่ปุ่ม "ส่งอ�
 | CSV MoU ฉบับที่ 1 | ต่างจากของ Staff เฉพาะแถว `"รายงาน","บทบาท"` = `executive`; ไม่มีชื่อหรือรหัสนักศึกษา | ตรง ✅ |
 | `GET /api/auth/session` | 200, `Cache-Control: no-store` | ✅ |
 
-## 4. ไฟล์
+## 4. บัญชี Coordinator A (รอบ 4)
+
+ทีม login บัญชีทดลอง `coordinatora` เอง (2 ธ.ค. 2569 ประมาณ 16:15–16:25 UTC, โค้ดเดียวกัน) ทดสอบเฉพาะการอ่าน (GET) จากหน้าเว็บที่ login อยู่ ไม่สร้างหรือแก้ข้อมูล บัญชีนี้ไม่ได้อยู่ใน `responsibleUserIds` ของชุด `[ทดสอบ V7]`
+
+| ตรวจ | ผล | คาดไว้ |
+| --- | --- | --- |
+| `GET /api/overview` (ไม่มีตัวกรอง, ช่วงเทอม, และ `agreementId` = MoU 1) | **403 `FORBIDDEN`** ทั้ง 3 แบบ | Overview เฉพาะ Staff/Executive (`gateway.py` `overview`) ✅ |
+| เปิด `work.html?view=overview` | ไม่มีแผงภาพรวม ไม่มีปุ่มส่งออก CSV; ปุ่ม "สรุปข้อมูลตามสิทธิ์" ถูกซ่อน (`hidden`) แสดงหน้าข้อมูลปกติแทน | ✅ |
+| `GET` รายการ A1, MoU 1, X1, คู่ความร่วมมือ V7 | **404 `NOT_FOUND`** ทุกรายการ | ไม่ได้รับผิดชอบ → ไม่เห็นรายการ ✅ |
+| รายการที่เห็น (`limit=100`) | กิจกรรม 0, ข้อตกลง 7, การแลกเปลี่ยน 4, คู่ความร่วมมือ 1 — ไม่มีชุด `[ทดสอบ V7]` (Staff เห็นกิจกรรม 17 รายการ) | เห็นเฉพาะงานที่ได้รับมอบหมาย ✅ |
+| `GET /api/activities/activity-f671b0bad84a/form-feedback` และรายละเอียดชุด | 200 อ่านชุดและคำตอบได้; `canCreate=false`, `canDelete=false`, `canReadParent=false` | ตามการออกแบบ #206: อ่านแบบฟอร์มร่วมกันใน scope เดียวกันได้แม้ไม่ได้รับผิดชอบ แต่ไม่ได้สิทธิ์นำเข้า/ลบ หรืออ่านรายการแม่ ([form-feedback-import.md](../design/v4/form-feedback-import.md)) ✅ |
+| `Cache-Control` ของทุก API ข้างบน | `no-store` | ✅ |
+
+ไม่ได้ทดสอบการเขียนแบบถูกปฏิเสธ (เช่น นำเข้าแบบฟอร์มในรายการที่ไม่ได้รับผิดชอบ) บน production เพื่อไม่สร้างข้อมูล หลักฐานที่มีคือค่า `canCreate=false` / `canDelete=false` ที่ API ตอบกลับ, การตรวจแบบ local ที่บันทึกใน [form-feedback-import.md](../design/v4/form-feedback-import.md) §#206 และกติกา `responsibleUserIds` ใน `policy.py`; ยังไม่พบเทสต์อัตโนมัติเฉพาะกรณี "coordinator ที่ไม่ได้รับผิดชอบนำเข้า/ลบแบบฟอร์ม"
+
+## 5. ไฟล์
 
 ไฟล์ทั้งหมดอยู่ใน `assets/v7/production-2026-12-02/`
 
@@ -69,8 +84,9 @@ CSV เก็บจากข้อมูลที่ปุ่ม "ส่งอ�
 | 2 MoA 2 | [staff-moa2-term-after-form-import.jpg](assets/v7/production-2026-12-02/staff-moa2-term-after-form-import.jpg) | [CSV](assets/v7/production-2026-12-02/cstuhub-overview-agreement-41d7f6449bf1_2026-11-01_2027-03-31_after-form-import.csv) (`24ff7744…`) |
 | 2 ทุกข้อตกลง | [staff-all-agreements-term-after-form-import.jpg](assets/v7/production-2026-12-02/staff-all-agreements-term-after-form-import.jpg) | — |
 | 3 Executive MoU 1 | [executive-mou1-term.jpg](assets/v7/production-2026-12-02/executive-mou1-term.jpg) | [CSV](assets/v7/production-2026-12-02/executive-overview-agreement-256dbd2c443e_2026-11-01_2027-03-31.csv) (`fc1111b1…`) |
+| 4 Coordinator เปิด `?view=overview` | [coordinator-overview-url-no-panel.jpg](assets/v7/production-2026-12-02/coordinator-overview-url-no-panel.jpg) | — |
 
-## 5. ยังไม่ได้ทดสอบบนระบบจริง
+## 6. ยังไม่ได้ทดสอบบนระบบจริง
 
-- Coordinator เห็นเฉพาะงานที่ได้รับมอบหมายและเปิด Overview ไม่ได้ (ต้อง login บัญชี `coordinatora`)
+- การเขียนที่ต้องถูกปฏิเสธของ Coordinator (ดู §4)
 - ใบสมัคร Exchange S1–S3 และการยืนยันสิทธิ์ (ต้องใช้บัญชีนักศึกษา)
