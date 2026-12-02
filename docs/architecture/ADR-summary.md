@@ -52,7 +52,7 @@
 | ปัญหา | Production ตั้งด้วยมือทั้งหมด สร้างซ้ำไม่ได้ และ deploy Lambda ด้วยมือเสี่ยงผิดตัว/ผิดรุ่น |
 | ทางเลือก | CDK · Terraform · SAM · **CloudFormation ตรง (frontend / data / backend)** ; access key ใน GitHub Secrets · **OIDC role** |
 | เหตุผล | CloudFormation ตรงแสดง Change Set ให้ทีมตรวจก่อน execute ตาม Module 11 ของวิชา ไม่ต้องมี toolchain/state เพิ่ม; แยก Data stack ให้ retention (`RetainExceptOnCreate`) และ schema แยกจาก API; OIDC ไม่มี long-lived key |
-| Trade-off | Production เดิมยังไม่ได้ import เข้า stack (ใช้ trial แยก) ; การ deploy 4 Lambda **ไม่ atomic** มีเพียง version backup ไม่มี rollback อัตโนมัติ; secrets ทดลองสร้างนอก stack ต้องเก็บกวาดเอง |
+| Trade-off | Production เดิมยังไม่ได้ import เข้า stack (ใช้ trial แยก) จึงมี drift เช่น throttling, log retention, PITR, alarms ([E33](../evidence/aws-live-config-2026-12-02.md)) ; การ deploy 4 Lambda **ไม่ atomic** มีเพียง version backup ไม่มี rollback อัตโนมัติ; secrets ทดลองสร้างนอก stack ต้องเก็บกวาดเอง |
 | หลักฐาน | [v5-trial.md §5](../deployment/v5-trial.md), #246, #247, #253, [node-lambda-autodeploy.md](../deployment/node-lambda-autodeploy.md) `[E09]`–`[E13]` |
 
 ### ADR-05 · V6 รวม API หน้า Welcome + dedup session แทนการเพิ่ม cache (V6)

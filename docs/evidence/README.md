@@ -57,6 +57,7 @@
 | E21 | Security tests: session, origin/CSRF, permissions, document access | L | [test_sessions.py](../../tests/backend/CSTUHubAuth/test_sessions.py) · [test_session_origins.py](../../tests/backend/CSTUHubAuth/test_session_origins.py) · [test_permissions.py](../../tests/backend/CSTUHubAuth/test_permissions.py) · [test_document_access.py](../../tests/backend/CSTUHubAuth/test_document_access.py) |
 | E22 | S3 เอกสาร private (Block Public Access, SSE, HTTPS-only) + direct upload | D/A | [private-document-storage.md](../deployment/private-document-storage.md) · [s3-direct-upload-2026-10-25.md](s3-direct-upload-2026-10-25.md) |
 | E23 | รายงาน/ซ่อนความคิดเห็นสาธารณะ + rate limit | D/L | [v5-improvements.md](../design/v5-improvements.md) |
+| E33 | **AWS live configuration check (2 ธ.ค. 2569)**: alarms 10 ตัว + SNS + dashboard, PITR 35 วัน 6 ตาราง, S3 replication ไป backup bucket, WAF; ปรับ throttling 50/100, log retention 90 วัน, deletion protection 6 ตาราง; drift ระหว่าง `infra/` กับ production | A | [aws-live-config-2026-12-02.md](aws-live-config-2026-12-02.md) · [#314](https://github.com/Micosz/Cs361-Group1-Project7/issues/314) |
 
 ## V7 — Integrated System
 

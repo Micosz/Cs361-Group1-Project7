@@ -168,3 +168,17 @@ Secret ของชุดทดลองถูกสร้างแยกจา�
 | Cleanup | ทั้งสาม stack ขึ้น `DELETE_COMPLETE` ลบ app และทรัพยากร S3/DynamoDB ที่ retain ของรอบนี้แล้ว ตั้งลบ secret ทดลองโดยมีระยะกู้คืน 7 วัน |
 
 [ผลทดสอบและสถานะ #253](https://github.com/Micosz/Cs361-Group1-Project7/issues/253)
+
+## 6. ความต่างจาก production (ตรวจ 2 ธ.ค. 2569)
+
+Template ใน `infra/` ใช้กับชุดทดลองเท่านั้น production ยังสร้างด้วยมือ ค่าที่ต่างกันจึงเป็นเรื่องที่ต้องรู้ก่อน import production เข้า stack:
+
+| เรื่อง | `infra/` | Production |
+| --- | --- | --- |
+| API throttling | burst 20, rate `ApiRateLimit` (ค่าเริ่ม 10) | rate 50 / burst 100 |
+| Log retention | 7 วัน | 90 วัน |
+| PITR | 4 ตาราง | 6 ตาราง 35 วัน |
+| Deletion protection | ไม่กำหนด | เปิด 6 ตาราง |
+| Alarms, SNS, dashboard, S3 replication, WAF | ไม่มีใน template | มีอยู่ |
+
+ของจาก trial #246 ที่ยังเหลือ ณ วันตรวจ: ตาราง `cstuhub-iac-246nov08-{business,identity-links,partners,users}` และ secret `cstuhub-iac-246nov08/auth` (bucket ของ trial ไม่พบแล้ว) รายละเอียดใน [aws-live-config-2026-12-02.md](../evidence/aws-live-config-2026-12-02.md) `[E33]`
