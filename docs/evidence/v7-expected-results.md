@@ -63,7 +63,7 @@ Feedback ตามไฟล์ของ #264 (`tests/fixtures/v7-feedback/`): �
 | #265-1 เลือกช่วงวัน + ข้อตกลง ได้จำนวนกิจกรรมและนักศึกษายืนยันสิทธิ์ เปลี่ยนฉบับแล้วไม่ปน | ✅ แก้ในเครื่อง | `gateway.py` `overview`, `overview_admissions.py`, `overview.js` `agreementReport`; `test_overview_agreement_report.py` |
 | #265-2 Feedback แยกชุด/คำตอบ/ความคิดเห็น และไม่ระบุข้อตกลงไม่บวกเข้าฉบับ | ✅ (#264 + แผงสรุปของ #265) | `test_form_feedback_report.py`, `test_overview_agreement_report.py` |
 | #265-3 CSV ตัวกรองเดียวกัน ตัวเลขตรงกับ Overview | ✅ แก้ในเครื่อง | `overview.js` `exportCsv`; `v7-agreement-report.test.cjs` |
-| ภาพหน้าจอและ CSV ตัวอย่าง | ✅ แบบ local/mocked (2 ธ.ค. 2569) · ⏳ บนระบบจริงหลัง deploy | [v7-agreement-outcomes.md](v7-agreement-outcomes.md) (#266) |
+| ภาพหน้าจอและ CSV ตัวอย่าง | ✅ แบบ local/mocked (2 ธ.ค. 2569) · ✅ บนระบบจริงด้วยบัญชี Staff รวมการนำเข้า Form Feedback (2 ธ.ค. 2569, `3260422`) ยกเว้นใบสมัคร S1–S3 | [v7-agreement-outcomes.md](v7-agreement-outcomes.md) (#266), [v7-production-staff-2026-12-02.md](v7-production-staff-2026-12-02.md) (E35) |
 
 ## 6. ยังค้าง
 
