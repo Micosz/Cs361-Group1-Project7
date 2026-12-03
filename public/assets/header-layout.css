@@ -76,49 +76,57 @@
         > :is(.public-language, .tour-trigger, .manual-trigger) { transition-delay: 0s !important; }
 }
 
-/* Work page on phones: a compact two-row header.
-   Row 1: logo · tour · guide · sign out.  Row 2: search.
-   The account name is hidden on narrow screens (the sidebar and the page already
-   say whose workspace it is); every control keeps its accessible name. */
+/* Phones (public and work pages): a compact three-row header.
+   Row 1: logo · account name and role.  Row 2: search.
+   Row 3: small round tour and guide buttons, the TH/EN switch on public pages,
+   and sign in / sign out at the end. #authNavButtons uses display:contents so the
+   account summary and its button can sit on different rows; accessible names are
+   unchanged (the guide button only hides its visible label). */
 @media (max-width: 767px) {
-    body.work-home { padding-top: 126px !important; }
-    html:has(> body.work-home) { scroll-padding-top: 124px; }
-    body.work-home .navbar {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto auto auto;
-        grid-template-areas: "logo tour guide auth" "search search search search";
+    body .navbar {
+        display: grid !important;
+        grid-template-columns: 32px 32px auto minmax(0, 1fr) auto !important;
+        grid-template-areas:
+            "logo logo logo acct acct"
+            "search search search search search"
+            "tour guide lang . auth" !important;
         align-items: center;
         gap: 8px 6px;
-        top: max(8px, env(safe-area-inset-top));
-        left: 10px;
-        right: 10px;
-        width: auto;
         min-height: 0;
-        margin: 0;
         padding: 8px 10px 10px 14px;
         border-radius: 20px;
     }
-    body.work-home .navbar > .logo { grid-area: logo; justify-self: start; padding: 0; border: 0; font-size: 1.25rem; line-height: 1; }
-    body.work-home .navbar > .search-wrapper { grid-area: search; width: 100%; max-width: none; }
-    body.work-home .navbar .search-container { min-height: 40px; }
-    body.work-home .navbar .search-container input { font-size: 15px; padding-inline: 8px; }
-    body.work-home .navbar .header-search-icon { margin-left: 12px; font-size: 14px; }
-    body.work-home .navbar .search-btn { min-height: 32px; padding: 0 14px; font-size: 14px; }
+    body.work-home .navbar { top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; width: auto; margin: 0; }
+    body.work-home { padding-top: 160px !important; }
+    html:has(> body.work-home) { scroll-padding-top: 168px; }
 
-    body.work-home .navbar > .tour-trigger { grid-area: tour; width: 34px; height: 34px; padding: 0; margin: 0; justify-content: center; }
-    /* Icon-only guide button: the visible "? คู่มือ" collapses to "?", aria-label unchanged. */
-    body.work-home .navbar > .manual-trigger.manual-labelled-trigger {
-        grid-area: guide; width: 34px !important; min-width: 0; height: 34px; padding: 0; margin: 0;
+    body .navbar > .logo { grid-area: logo !important; justify-self: start; padding: 0; border: 0; font-size: 1.25rem; line-height: 1.2; }
+    body .navbar > .search-wrapper { grid-area: search !important; width: 100%; max-width: none; }
+    body .navbar .search-container { min-height: 40px; }
+    body .navbar .search-container input { font-size: 15px; padding-inline: 8px; }
+    body .navbar .header-search-icon { margin-left: 12px; font-size: 14px; }
+    body .navbar .search-btn { min-height: 32px; padding: 0 14px; font-size: 14px; }
+
+    body .navbar > .tour-trigger { grid-area: tour !important; width: 32px; height: 32px; padding: 0; margin: 0; justify-content: center; }
+    body .navbar > .manual-trigger.manual-labelled-trigger {
+        grid-area: guide !important; width: 32px !important; min-width: 0; height: 32px; padding: 0; margin: 0;
         border-radius: 50%; font-size: 0; display: grid; place-items: center;
     }
-    body.work-home .navbar > .manual-trigger.manual-labelled-trigger::before { content: "?"; font-size: 16px; font-weight: 700; }
+    body .navbar > .manual-trigger.manual-labelled-trigger::before { content: "?"; font-size: 15px; font-weight: 700; }
+    body .navbar > .public-language { grid-area: lang !important; justify-self: start; inline-size: auto; height: 32px; margin: 0 0 0 4px; padding: 2px; }
+    body .navbar > .public-language button { min-width: 0; min-height: 0; height: 28px; padding: 0 10px; font-size: 13px; }
 
-    body.work-home .navbar > #authNavButtons { grid-area: auth; gap: 0; padding: 0; border: 0; }
-    body.work-home .navbar .account-summary { display: none; }
-    body.work-home .navbar #authNavButtons .login-btn { min-height: 34px; padding: 4px 12px; font-size: 13px; white-space: nowrap; }
-}
-@media (min-width: 480px) and (max-width: 767px) {
-    /* Room for the account name again on larger phones and small tablets. */
-    body.work-home .navbar .account-summary { display: flex; margin-right: 8px; font-size: 13px; }
-    body.work-home .navbar > #authNavButtons { display: flex; align-items: center; }
+    body .navbar > #authNavButtons { display: contents; }
+    body .navbar #authNavButtons > .account-summary {
+        grid-area: acct; justify-self: end; display: flex; align-items: flex-end;
+        max-width: 100%; min-width: 0; margin: 0; font-size: 14px; line-height: 1.25;
+    }
+    body .navbar #authNavButtons > .account-summary .account-summary-roles { font-size: 12px; }
+    body .navbar #authNavButtons > :is(a, button) {
+        grid-area: auth; justify-self: end; min-height: 32px; min-inline-size: 0;
+        padding: 4px 14px; font-size: 13px; white-space: nowrap;
+    }
+    body .navbar #authNavButtons > :is(.work-logout-status, .student-logout-status):not(:empty) {
+        position: absolute; top: 100%; right: 10px; margin: 6px 0;
+    }
 }
