@@ -191,7 +191,10 @@ for (const width of [320, 390, 1280]) {
       await draft.fill('ร่างจากข้อมูลสมมติ');
       const selection = dialog.locator('.feedback-composer-controls select');
       await selection.selectOption('student');
-      await dialog.getByRole('button', {name:'Open user guide'}).click();
+      // Help lives only in the header; from inside a dialog it opens with F1.
+      await expect(dialog.getByRole('button', {name:'Open user guide'})).toHaveCount(0);
+      await draft.focus();
+      await page.keyboard.press('F1');
       await expect(page.locator('#cstu-manual')).toHaveAccessibleName('User guide');
       await expect(page.locator('#cstu-manual [data-language]')).toHaveCount(0);
       await page.keyboard.press('Escape');
