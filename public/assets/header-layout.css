@@ -25,6 +25,7 @@
     .navbar > :is(.public-language, .tour-trigger, .manual-trigger) {
         max-inline-size: 160px;
         transition: max-inline-size 320ms cubic-bezier(.22, 1, .36, 1),
+            min-inline-size 320ms cubic-bezier(.22, 1, .36, 1),
             margin-inline-start 320ms cubic-bezier(.22, 1, .36, 1),
             padding-inline 320ms cubic-bezier(.22, 1, .36, 1),
             border-width 320ms ease, opacity 200ms ease;
@@ -67,8 +68,9 @@
        on Search that blurs the input still lands. styles.css sets transition:none!important
        on everything under reduced motion; this more specific rule overrides it. */
     .navbar > :is(.public-language, .tour-trigger, .manual-trigger) {
-        transition: max-inline-size 0s 300ms, margin-inline-start 0s 300ms, padding-inline 0s 300ms,
-            border-width 0s 300ms, opacity 0s 300ms !important;
+        /* 1ms, not 0s: Chrome starts no transition (and so applies no delay) at 0s. */
+        transition: max-inline-size 1ms 300ms, min-inline-size 1ms 300ms, margin-inline-start 1ms 300ms, padding-inline 1ms 300ms,
+            border-width 1ms 300ms, opacity 1ms 300ms !important;
     }
     .navbar:is(:has(#searchInput:focus), :has(#searchSuggestions[style*="block"]))
         > :is(.public-language, .tour-trigger, .manual-trigger) { transition-delay: 0s !important; }
