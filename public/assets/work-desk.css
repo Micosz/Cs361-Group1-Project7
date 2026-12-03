@@ -352,3 +352,7 @@ body.work-home {
     .staff-landing .work-actions a::after { transition: none; }
     .staff-landing .desk-create-links a:hover { transform: none; }
 }
+
+/* Narrow sidebar (tablet widths): two-line labels stay tidy inside their pill. */
+.work-home .work-sidebar nav a { line-height: 1.4; }
+@media (max-width: 1100px) { .work-home .work-sidebar nav a { padding: 9px 12px; font-size: 14px; } }

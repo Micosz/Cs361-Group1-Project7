@@ -72,7 +72,7 @@
                 nav.append(a);
             }
             const name = session.user.accountType === 'demo' ? '' : (session.user.displayName || '').trim().split(/\s+/u)[0];
-            document.querySelector('.work-sidebar h2').textContent = staffLanding ? 'เมนูงาน' : 'พื้นที่ทำงาน';
+            document.querySelector('.work-sidebar h2').textContent = 'เมนูงาน';
             const heading = document.getElementById('work-title');
             if (staffLanding) heading.textContent = name ? `พื้นที่ทำงานของ${name}` : 'พื้นที่ทำงาน';
             else heading.textContent = name ? `สวัสดี ${name} วันนี้เริ่มงานอะไรดี?` : 'วันนี้เริ่มจากงานไหนดี?';
