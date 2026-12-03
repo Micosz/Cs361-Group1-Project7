@@ -429,17 +429,23 @@
                 const end = item.destination;
                 return play(item.tile, [
                     { offset: 0, opacity: 0, transform: ring(angle + 100, .5, .72) },
-                    { offset: .12, opacity: 1, transform: ring(angle + 80, .65) },
-                    { offset: .42, opacity: 1, transform: ring(angle + 5, .72) },
-                    { offset: .58, opacity: 1, transform: ring(angle - 20, .8, 1.06) },
+                    // Dimmed while they orbit behind the message, solid once they settle.
+                    { offset: .12, opacity: .4, transform: ring(angle + 80, .65) },
+                    { offset: .42, opacity: .4, transform: ring(angle + 5, .72) },
+                    { offset: .58, opacity: .55, transform: ring(angle - 20, .8, 1.06) },
                     { offset: .9, opacity: 1, transform: pose(end.x, end.y, end.angle, end.scale) },
                     { offset: 1, opacity: end.opacity, transform: pose(end.x, end.y, end.angle, end.scale) }
                 ], { duration, delay: index * (25 / 1.5), easing: 'cubic-bezier(.45,0,.2,1)', fill: 'both' }).finished.catch(() => {});
             });
             const content = hero.querySelector('.hero-content');
             const cards = hero.querySelector('.hero-animation');
-            play(content, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], {
-                duration: compact.matches ? 267 : 413, delay: duration * .5, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both'
+            const loading = hero.querySelector('.hero-loading');
+            // The data is already here, so the message replaces its loading shape at once
+            // instead of leaving an empty stage while the logos orbit (they pass beneath it).
+            const reveal = duration * .08;
+            if (loading) play(loading, [{ opacity: getComputedStyle(loading).opacity }, { opacity: 0 }], { duration: 240, delay: reveal, easing: 'ease-out', fill: 'both' });
+            play(content, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], {
+                duration: compact.matches ? 267 : 413, delay: reveal, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both'
             });
             play(cards, [{ opacity: 0 }, { opacity: 1 }], {
                 duration: 253, delay: duration * .85, easing: 'ease-out', fill: 'both'
