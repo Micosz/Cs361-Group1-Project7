@@ -67,6 +67,7 @@
             if (auth.managedScopes(session).length) entries.push(['จัดการสิทธิ์ผู้ใช้','work.html?view=roles#board-section','roles']);
             for (const [title,href,key] of entries) {
                 const a = link(title,href);
+                a.dataset.workView = key;
                 if (active === key) a.setAttribute('aria-current','page');
                 nav.append(a);
             }
@@ -131,6 +132,14 @@
             event.preventDefault(); location.assign('work.html'+url.search+url.hash);
         }
     },true);
+    // The board tabs switch records in place; keep the sidebar on the same destination.
+    window.addEventListener('cstu:work-view',event => {
+        const nav = document.getElementById('work-nav');
+        const target = nav?.querySelector(`a[data-work-view="${event.detail?.view}"]`);
+        if (!target) return;
+        for (const a of nav.querySelectorAll('a[aria-current]')) a.removeAttribute('aria-current');
+        target.setAttribute('aria-current','page');
+    });
     window.addEventListener('authchange',refresh);
     window.addEventListener('pageshow',event => { if (event.persisted) refresh(); });
     refresh();

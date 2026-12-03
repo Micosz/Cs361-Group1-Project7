@@ -615,21 +615,36 @@
         return dialog.open && link && dialog.contains(link) ? lastTrigger : link;
     }
     window.CstuRecords = {open, openRelated, filter:browseFilter, renderPartnerCards, renderEventCards, attachPartnerManagement, openPublicActivity, closeDetail, detailReturnTarget};
-    $('tabExchange').addEventListener('click', () => open('exchanges'));
+    $('tabExchange').addEventListener('click', () => openFromTab('exchanges'));
     function browseFilter(detail) {
         if (typeof detail?.keyword === 'string') keyword = detail.keyword;
         if (detail?.selectId && detail.selectId !== (kind === 'partners' ? 'filterCollab' : 'filterEvent')) return;
         if (!['partners','activities','agreements'].includes(kind)) return;
         if (eventKinds.includes(kind)) {
             const internal = window.CstuWork.roles(session).some(role => ['student','staff','coordinator','executive'].includes(role));
+            const previous = kind;
             kind = $('filterEvent').value === 'mou' ? 'agreements' : 'activities';
             eventKind = kind; config = window.CstuWork.kinds[kind]; setupFilters();
+            if (kind !== previous && new URLSearchParams(location.search).has('kind')) announceView();
         }
         params.delete('id'); load();
     }
-    $('board-overview').onclick = () => open('overview');
-    $('tabCollab').addEventListener('click', () => open('partners'));
-    $('tabEvent').addEventListener('click', () => open(eventKind));
+    // On the work page, a board tab is the same destination as a sidebar link:
+    // record it in the URL (reload/back keep it) and tell the sidebar.
+    function announceView() {
+        if (!document.body.classList.contains('work-home')) return;
+        const view = overview ? 'overview' : feedbackInbox ? 'feedback' : kind;
+        const url = new URL(location.href);
+        for (const name of ['kind','view','id','action']) url.searchParams.delete(name);
+        url.searchParams.set(overview || feedbackInbox ? 'view' : 'kind', view);
+        url.hash = 'board-section';
+        try { history.replaceState(null, '', url.pathname + url.search + url.hash); } catch { /* Local previews may restrict History API. */ }
+        window.dispatchEvent(new CustomEvent('cstu:work-view', {detail:{view}}));
+    }
+    const openFromTab = target => { const opened = open(target); announceView(); return opened; };
+    $('board-overview').onclick = () => openFromTab('overview');
+    $('tabCollab').addEventListener('click', () => openFromTab('partners'));
+    $('tabEvent').addEventListener('click', () => openFromTab(eventKind));
     document.addEventListener('click', event => {
         const link = event.target.closest('a[href]'); if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const url = new URL(link.href, location.href);
