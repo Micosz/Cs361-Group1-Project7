@@ -8,7 +8,7 @@ page = page.replace('<title data-ui>กระดานข้อมูล | CSTUH
  .replace('<body>', '<body class="work-home work-checking">')
  .replace(/    <div class="hero-scroll">[\s\S]*?(?=    <div class="board-scene">)/, '')
  .replace(/    <script src="assets\/(opening|constellation|header-motion)\.js[^>]*><\/script>\n/g, '')
- .replace('</head>', '<link rel="stylesheet" href="assets/work-home.css?v=proposal-workflow-2">\n</head>');
+ .replace('</head>', '<link rel="stylesheet" href="assets/work-home.css?v=roles-page-1">\n</head>');
 // Match any cache version so bumping role-home.js in index.html cannot silently drop
 // the proposal scripts from work.html; the work copy keeps the same version plus "-work".
 const roleHome = /    <script src="assets\/role-home\.js(?:\?v=([^"]*))?" defer><\/script>/;
