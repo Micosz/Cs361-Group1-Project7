@@ -104,6 +104,7 @@
             document.body.classList.toggle('staff-workspace', staffOrExecutive);
             document.body.classList.toggle('staff-landing', staffLanding);
             document.body.classList.toggle('work-proposals', active === 'proposals');
+            document.body.classList.toggle('work-roles', active === 'roles');
             document.body.classList.remove('work-checking');
             // Native autofocus can miss a form that opened behind the permission gate.
             if (staffOrExecutive && document.activeElement === document.body) {

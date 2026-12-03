@@ -8,7 +8,7 @@ page = page.replace('<title data-ui>กระดานข้อมูล | CSTUH
  .replace('<body>', '<body class="work-home work-checking">')
  .replace(/    <div class="hero-scroll">[\s\S]*?(?=    <div class="board-scene">)/, '')
  .replace(/    <script src="assets\/(opening|constellation|header-motion)\.js[^>]*><\/script>\n/g, '')
- .replace('</head>', '<link rel="stylesheet" href="assets/work-home.css?v=proposal-workflow-2">\n</head>');
+ .replace('</head>', '<link rel="stylesheet" href="assets/work-home.css?v=roles-page-1">\n</head>');
 // Match any cache version so bumping role-home.js in index.html cannot silently drop
 // the proposal scripts from work.html; the work copy keeps the same version plus "-work".
 const roleHome = /    <script src="assets\/role-home\.js(?:\?v=([^"]*))?" defer><\/script>/;
@@ -33,6 +33,6 @@ page = page.replace('</title>', tag => `${tag}
     <style>@media (prefers-reduced-motion: no-preference) { @supports selector(:active-view-transition-type(staff-shortcut)) { @view-transition { navigation: auto; types: staff-shortcut; } } }</style>
     <script>
 ${shortcuts}    </script>`)
- .replace('</head>', '<link rel="stylesheet" href="assets/staff-landing.css?v=dialog-focus-grey">\n</head>');
+ .replace('</head>', '<link rel="stylesheet" href="assets/staff-landing.css?v=dialog-focus-grey">\n<link rel="stylesheet" href="assets/work-desk.css?v=1">\n</head>');
 if (!page.includes('assets/proposal-board.js')) throw new Error('build-role-home: proposal scripts were not injected into work.html');
 fs.writeFileSync('public/work.html', page);

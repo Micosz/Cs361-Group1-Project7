@@ -157,3 +157,12 @@ body.work-home{--work-ink:#28232b;--work-red:#bf0030;background:#f7f6f3;color:va
 
 .proposal-board .detail-toolbar{padding:0;gap:10px}
 .proposal-board .detail-toolbar>div:first-child,.proposal-board .proposal-dialog-title h2{flex:1;min-width:0}
+/* User-role management page (work.html?view=roles). */
+.roles-page{display:none}
+.work-roles .roles-page{display:block;margin:12px 24px 44px 248px}
+.work-roles .board-scene,.work-checking .roles-page{display:none!important}
+.roles-page-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.roles-page-status{margin:0 0 10px;color:#1f6b3a;font-weight:600}.roles-page-status:empty{display:none}
+.roles-page-frame{display:block;width:100%;height:max(620px,calc(100dvh - 210px));border:1px solid #e7ded7;border-radius:20px;background:#fff}
+@media(max-width:1100px){.work-roles .roles-page{margin-left:224px}}
+@media(max-width:760px){.work-roles .roles-page{margin:12px 16px 32px}.roles-page-frame{height:max(560px,calc(100dvh - 160px));border-radius:14px}}

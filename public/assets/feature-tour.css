@@ -56,7 +56,13 @@ html.tour-open{overflow:hidden}
     .tour-body h2{font-size:20px}
     .tour-manual{align-self:flex-start}
     .tour-dots{margin-top:auto}
-    .tour-actions button{padding:9px 16px}
+    .tour-actions button{padding:9px 16px;min-height:44px}
+    /* index.html uses viewport-fit=cover, so a full-screen dialog reaches the phone's
+       home-indicator strip where the OS takes taps. Keep the actions pinned above it. */
+    .tour-body{padding-bottom:0}
+    .tour-actions{position:sticky;bottom:0;z-index:1;margin-inline:-18px;padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));background:#fffcf9;box-shadow:0 -1px 0 #eadfe2}
+    .tour-skip{min-width:44px}
+    .tour-media{margin-top:env(safe-area-inset-top,0px)}
 }
 @media (prefers-reduced-motion:reduce){
     .tour-media.tour-enter img{animation:none}

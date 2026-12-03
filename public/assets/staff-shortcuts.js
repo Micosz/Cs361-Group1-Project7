@@ -70,8 +70,15 @@
         const {element,box} = surface;
         // Move the real dialog or section. Its border, tint, and contents now have
         // one outline even when the source and destination aspect ratios differ.
-        const transform = `translate(${origin.e - box.x}px, ${origin.f - box.y}px) scale(${width / box.width}, ${height / box.height})`;
-        element.style.setProperty('--desk-start',transform);
+        const start = (w,h) => `translate(${origin.e - box.x}px, ${origin.f - box.y}px) scale(${width / w}, ${height / h})`;
+        element.style.setProperty('--desk-start',start(box.width,box.height));
+        // A panel can keep growing after it mounts (records arrive). Re-scale from its
+        // current layout size so the first frame still matches the tapped shortcut.
+        const resize = new ResizeObserver(([entry]) => {
+            const size = entry?.borderBoxSize?.[0];
+            if (size?.inlineSize && size.blockSize) element.style.setProperty('--desk-start',start(size.inlineSize,size.blockSize));
+        });
+        resize.observe(element,{box:'border-box'});
         element.classList.add('desk-receiving');
         root.classList.add('desk-arriving');
         const motion = element.getAnimations().find(animation => animation.animationName === 'desk-receive');
@@ -82,6 +89,7 @@
         window.addEventListener('resize',finish);
         window.addEventListener('pagehide',finish);
         try { await motion?.finished; } catch { /* The viewport changed or navigation continued. */ }
+        resize.disconnect();
         window.removeEventListener('resize',finish);
         window.removeEventListener('pagehide',finish);
         root.classList.remove('desk-arriving');
