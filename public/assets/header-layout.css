@@ -77,9 +77,9 @@
 }
 
 /* Phones (public and work pages): a compact three-row header.
-   Row 1: logo · account name and role.  Row 2: search.
+   Row 1: logo.  Row 2: search.
    Row 3: small round tour and guide buttons, the TH/EN switch on public pages,
-   and sign in / sign out at the end. #authNavButtons uses display:contents so the
+   then the account name and role beside sign in / sign out at the end. #authNavButtons uses display:contents so the
    account summary and its button can sit on different rows; accessible names are
    unchanged (the guide button only hides its visible label). */
 @media (max-width: 767px) {
@@ -87,9 +87,9 @@
         display: grid !important;
         grid-template-columns: 32px 32px auto minmax(0, 1fr) auto !important;
         grid-template-areas:
-            "logo logo logo acct acct"
+            "logo logo logo logo logo"
             "search search search search search"
-            "tour guide lang . auth" !important;
+            "tour guide lang acct auth" !important;
         align-items: center;
         gap: 8px 6px;
         min-height: 0;
@@ -97,8 +97,8 @@
         border-radius: 20px;
     }
     body.work-home .navbar { top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; width: auto; margin: 0; }
-    body.work-home { padding-top: 160px !important; }
-    html:has(> body.work-home) { scroll-padding-top: 168px; }
+    body.work-home { padding-top: 152px !important; }
+    html:has(> body.work-home) { scroll-padding-top: 160px; }
 
     body .navbar > .logo { grid-area: logo !important; justify-self: start; padding: 0; border: 0; font-size: 1.25rem; line-height: 1.2; }
     body .navbar > .search-wrapper { grid-area: search !important; width: 100%; max-width: none; }
@@ -118,10 +118,10 @@
 
     body .navbar > #authNavButtons { display: contents; }
     body .navbar #authNavButtons > .account-summary {
-        grid-area: acct; justify-self: end; display: flex; align-items: flex-end;
-        max-width: 100%; min-width: 0; margin: 0; font-size: 14px; line-height: 1.25;
+        grid-area: acct; justify-self: end; display: flex; align-items: flex-end; gap: 1px;
+        max-width: 100%; min-width: 0; margin: 0 2px 0 0; font-size: 13px; line-height: 1.2;
     }
-    body .navbar #authNavButtons > .account-summary .account-summary-roles { font-size: 12px; }
+    body .navbar #authNavButtons > .account-summary .account-summary-roles { font-size: 11px; }
     body .navbar #authNavButtons > :is(a, button) {
         grid-area: auth; justify-self: end; min-height: 32px; min-inline-size: 0;
         padding: 4px 14px; font-size: 13px; white-space: nowrap;
