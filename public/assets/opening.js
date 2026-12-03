@@ -511,7 +511,8 @@
         const observer = new MutationObserver(() => { readPartners(); prepare(); });
         observer.observe(grid, { childList: true });
         const pendingTimer = settled ? 0 : after(() => finish(), 3500);
-        if (!settled) hero.classList.add('intro-pending');
+        // index.html may already have set the loading state before this deferred script ran.
+        hero.classList.toggle('intro-pending', !settled);
         prepare();
         // All original actions run normally. These listeners only settle decoration.
         on(window, 'wheel', finish, { passive: true });
