@@ -14,8 +14,8 @@
             if(window.CstuAuth?.managedScopes?.(s)?.length)roles.push('manager');}
         return [...new Set(roles)];
     }
-    function button(context=false) {
-        const b=node('button',context?'?':'? คู่มือ','manual-trigger'+(context?' manual-context-trigger':' manual-labelled-trigger'));b.type='button';b.title='คู่มือการใช้งาน';b.setAttribute('aria-label','เปิดคู่มือการใช้งาน');b.setAttribute('aria-haspopup','dialog');
+    function button() {
+        const b=node('button','? คู่มือ','manual-trigger manual-labelled-trigger');b.type='button';b.title='คู่มือการใช้งาน';b.setAttribute('aria-label','เปิดคู่มือการใช้งาน');b.setAttribute('aria-haspopup','dialog');
         ui?.capture(b);
         return b;
     }
@@ -176,26 +176,8 @@
         trigger=document.querySelector('.navbar > .manual-trigger');
         if(!trigger){trigger=button();const auth=document.getElementById('authNavButtons');if(auth)auth.before(trigger);else {trigger.classList.add('manual-floating-trigger');document.body.append(trigger);}}
     }
-    // Keep help within the top modal; use its existing toolbar when available.
-    const addContext=()=>{
-        if(embedded)return;
-        for(const d of document.querySelectorAll('dialog[open], #detailModal .modal-content[role="dialog"]')){
-            // The feature tour already links to the manual from each slide.
-            if(d===modal||d===viewer||d.classList.contains('tour-dialog'))continue;
-            // A reused record dialog may acquire its toolbar after async data loads.
-            // Move existing help into it: a third direct grid child displaces both columns.
-            const b=d.querySelector('.manual-context-trigger')||button(true);
-            const bar=d.querySelector('.detail-toolbar,.role-menu-account-area');
-            if(bar){
-                b.classList.add('manual-toolbar-trigger');
-                if(b.parentElement!==bar)bar.insertBefore(b,bar.lastElementChild);
-            } else {
-                b.classList.remove('manual-toolbar-trigger');
-                if(b.parentElement!==d)d.prepend(b);
-            }
-        }
-    };
-    const observer=new MutationObserver(addContext);observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','role']});addContext();
+    // Help is offered only from the header button (floating on pages without a header, e.g. login)
+    // and F1; dialogs no longer get their own "?" button.
     window.addEventListener('message',e=>{if(!embedded&&e.origin===location.origin&&e.data?.type==='cstu-manual-open'&&[...document.querySelectorAll('iframe')].some(f=>f.contentWindow===e.source))open(document.activeElement);});
     document.addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();if(embedded)window.parent.postMessage({type:'cstu-manual-open'},location.origin);else open(document.activeElement);}});
     window.addEventListener('authchange',()=>{data && modal?.open && close();});

@@ -157,8 +157,6 @@ body.work-home{--work-ink:#28232b;--work-red:#bf0030;background:#f7f6f3;color:va
 
 .proposal-board .detail-toolbar{padding:0;gap:10px}
 .proposal-board .detail-toolbar>div:first-child,.proposal-board .proposal-dialog-title h2{flex:1;min-width:0}
-.proposal-board .proposal-dialog-title .manual-toolbar-trigger{order:1}
-
 /* User-role management page (work.html?view=roles). */
 .roles-page{display:none}
 .work-roles .roles-page{display:block;margin:12px 24px 44px 248px}
