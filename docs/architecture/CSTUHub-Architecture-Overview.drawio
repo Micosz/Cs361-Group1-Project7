@@ -205,8 +205,8 @@
             <mxPoint x="810" y="1388" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="legend" parent="1" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;fontColor=#52657A;" value="&lt;font color=&quot;#2563A6&quot;&gt;&lt;b&gt;Blue&lt;/b&gt;&lt;/font&gt; request / data access · &lt;font color=&quot;#518618&quot;&gt;&lt;b&gt;Green&lt;/b&gt;&lt;/font&gt; file transfer / replication · &lt;font color=&quot;#8C4FFF&quot;&gt;&lt;b&gt;Purple dashed&lt;/b&gt;&lt;/font&gt; telemetry / alerts · &lt;font color=&quot;#5A6B86&quot;&gt;&lt;b&gt;Grey dashed&lt;/b&gt;&lt;/font&gt; build / permission / association&lt;br&gt;Two arrowheads = request + response. Crossing lines are not junctions. Source: read-only AWS check 2 Dec 2026 (docs/evidence/aws-live-config-2026-12-02.md) + code main@3260422. getPublicPartners is deployed but has no API route, so it is not drawn." vertex="1">
-          <mxGeometry height="56" width="1020" x="280" y="1430" as="geometry" />
+        <mxCell id="legend" parent="1" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;fontColor=#52657A;" value="&lt;font color=&quot;#2563A6&quot;&gt;&lt;b&gt;Blue&lt;/b&gt;&lt;/font&gt; request / data access · &lt;font color=&quot;#518618&quot;&gt;&lt;b&gt;Green&lt;/b&gt;&lt;/font&gt; file transfer / replication · &lt;font color=&quot;#8C4FFF&quot;&gt;&lt;b&gt;Purple dashed&lt;/b&gt;&lt;/font&gt; telemetry / alerts · &lt;font color=&quot;#5A6B86&quot;&gt;&lt;b&gt;Grey dashed&lt;/b&gt;&lt;/font&gt; build / permission / association&lt;br&gt;Two arrowheads = request + response. Crossing lines are not junctions. Source: read-only AWS check 2 Dec 2026 (docs/evidence/aws-live-config-2026-12-02.md) + code main@3260422. getPublicPartners is deployed but has no API route, so it is not drawn.&lt;br&gt;&lt;font color=&quot;#D13212&quot;&gt;&lt;b&gt;Red dashed bar TBn&lt;/b&gt;&lt;/font&gt; = trust boundary: ข้อมูลที่ข้ามเส้นต้องผ่านด่านตรวจที่เขียนกำกับไว้ · ตารางเต็มและหลักฐานใน Details §07" vertex="1">
+          <mxGeometry height="76" width="1020" x="280" y="1430" as="geometry" />
         </mxCell>
         <mxCell id="waf-icon" parent="1" style="sketch=0;html=1;aspect=fixed;outlineConnect=0;strokeColor=#ffffff;fillColor=#DD344C;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.waf;fontSize=12;" value="" vertex="1">
           <mxGeometry height="78" width="78" x="361" y="480" as="geometry" />
@@ -378,6 +378,69 @@
         </mxCell>
         <mxCell id="final-subtitle" value="Production ณ 2 ธ.ค. 2569 · main@3260422&lt;br&gt;ตรวจ configuration จริงแบบ read-only (E33) + โค้ด" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#4B5563;spacing=4;" vertex="1" parent="1">
           <mxGeometry x="20" y="60" width="590" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="tb1-bar" value="" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeWidth=4;strokeColor=#D13212;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="245" y="700" as="sourcePoint" />
+            <mxPoint x="245" y="805" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb1-label" value="TB1 · WAF + HTTPS" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=12;fontColor=#D13212;spacing=4;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="150" y="655" width="125" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="tb1b-bar" value="" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeWidth=4;strokeColor=#D13212;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="245" y="1070" as="sourcePoint" />
+            <mxPoint x="245" y="1130" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb1b-label" value="TB1 · signed URL&lt;br&gt;อายุสั้น + HTTPS" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=12;fontColor=#D13212;spacing=4;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="125" y="1132" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="tb2-bar" value="" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeWidth=4;strokeColor=#D13212;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1180" y="705" as="sourcePoint" />
+            <mxPoint x="1180" y="790" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb2-label" value="TB2 · session /&lt;br&gt;CSRF / สิทธิ์" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=12;fontColor=#D13212;spacing=4;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1092" y="652" width="124" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="tb3-bar" value="" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeWidth=4;strokeColor=#D13212;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1450" y="705" as="sourcePoint" />
+            <mxPoint x="1450" y="790" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb3-label" value="TB3 · IAM role ·&lt;br&gt;ไม่มี public access" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=12;fontColor=#D13212;spacing=4;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1385" y="652" width="140" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="tb3b-bar" value="" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeWidth=4;strokeColor=#D13212;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1272" y="1085" as="sourcePoint" />
+            <mxPoint x="1342" y="1085" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb3b-label" value="TB3" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;fontColor=#D13212;spacing=4;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1346" y="1070" width="50" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="tb4-bar" value="" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeWidth=4;strokeColor=#D13212;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1835" y="400" as="sourcePoint" />
+            <mxPoint x="1835" y="505" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb4-label" value="TB4 · server-to-server&lt;br&gt;ไม่เก็บรหัสผ่าน" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;fontColor=#D13212;spacing=4;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1842" y="346" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="tb5-bar" value="" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeWidth=4;strokeColor=#D13212;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1200" y="185" as="sourcePoint" />
+            <mxPoint x="1282" y="185" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb5-label" value="TB5 · OIDC · deploy จาก main" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;fontColor=#D13212;spacing=4;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1286" y="168" width="240" height="36" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
