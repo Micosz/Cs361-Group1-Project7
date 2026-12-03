@@ -8,11 +8,13 @@
 .tour-dialog::backdrop{background:#23182077;backdrop-filter:blur(4px)}
 html.tour-open{overflow:hidden}
 
-.tour-media{position:relative;background:#f3ecec;border-bottom:1px solid #eadfe2;aspect-ratio:986/707;max-height:52dvh;overflow:hidden}
+/* Fixed height (not aspect-ratio + max-height) so the screenshot always spans the full dialog width. */
+.tour-media{position:relative;width:100%;height:min(52dvh,545px);background:#f3ecec;border-bottom:1px solid #eadfe2;overflow:hidden}
 .tour-media img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
 .tour-media[data-error]::after{content:attr(data-error);position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-size:14px;color:#6c5a63;background:#f3ecec}
 .tour-media.tour-enter img{animation:tour-in .32s ease-out}
-@keyframes tour-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+/* Motion only, never opacity: if a background tab stalls the animation the screenshot must stay visible. */
+@keyframes tour-in{from{transform:translateY(10px) scale(.985)}to{transform:none}}
 
 .tour-body{padding:22px 30px 22px}
 .tour-count{margin:0 0 4px;font-size:12px;letter-spacing:.06em;color:#a4002a;font-weight:600}
@@ -49,7 +51,7 @@ html.tour-open{overflow:hidden}
 }
 @media (max-width:700px){
     .tour-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;display:flex;flex-direction:column}
-    .tour-media{max-height:42dvh;flex:0 0 auto}
+    .tour-media{height:min(42dvh,72vw);flex:0 0 auto}
     .tour-body{flex:1;display:flex;flex-direction:column;padding:18px 18px 20px}
     .tour-body h2{font-size:20px}
     .tour-manual{align-self:flex-start}
