@@ -22,19 +22,31 @@
           th: { title: 'เข้าสู่ระบบด้วยบัญชี TU', text: 'นักศึกษาและบุคลากรเข้าสู่ระบบเพื่อใช้งานตามสิทธิ์ของตนเอง เช่น ดูโครงการแลกเปลี่ยน หรือจัดการข้อมูลความร่วมมือ' },
           en: { title: 'Sign in with your TU account', text: 'Students and staff sign in to use the features of their role, such as following exchange programs or managing collaboration records.' } },
         { roles: ['student', 'coordinator', 'staff', 'executive'], guide: 'exchange-read', image: 'student-list.jpg',
-          th: { title: 'โครงการแลกเปลี่ยนของคุณ', text: 'เลือก EXCHANGE เพื่อค้นหาโครงการที่เกี่ยวข้อง อ่านวันเริ่ม วันสิ้นสุด สถานะ และเปิดเอกสารที่แชร์ให้ผู้เข้าร่วม' } },
+          th: { title: 'โครงการแลกเปลี่ยนของคุณ', text: 'เลือก EXCHANGE เพื่อค้นหาโครงการที่เกี่ยวข้อง อ่านวันเริ่ม วันสิ้นสุด สถานะ และเปิดเอกสารที่แชร์ให้ผู้เข้าร่วม' } }
+    ];
+    // The work page (work.html) gets its own tour: what an internal account does there,
+    // not the public board. Internal pages are Thai only, like the manual.
+    const WORK_SLIDES = [
+        { roles: ['coordinator', 'staff', 'executive'], guide: null, image: 'work-desk.jpg',
+          th: { title: 'หน้าทำงานของคุณ', text: 'เมนูงานพาไปทุกส่วนที่คุณมีสิทธิ์ หน้าแรกรวมกระดานข้อเสนอความร่วมมือ ทางลัดเพิ่มข้อมูล และผลตอบรับไว้ในที่เดียว' } },
         { roles: ['coordinator', 'staff', 'executive'], guide: 'create-agreement', image: 'agreement-create.jpg',
-          th: { title: 'บันทึกคู่ความร่วมมือ ข้อตกลง และกิจกรรม', text: 'เปิด Menu เพื่อเพิ่มคู่ความร่วมมือ ข้อตกลง MoU / MoA กิจกรรม หรือโครงการแลกเปลี่ยน แล้วเชื่อมรายการที่เกี่ยวข้องกันไว้ในฟอร์ม' } },
+          th: { title: 'เพิ่มข้อมูลจากการ์ดในหน้าแรก', text: 'กดการ์ดในส่วน "เพิ่มข้อมูล" เพื่อเพิ่มคู่ความร่วมมือ กิจกรรม ข้อตกลง MoU / MoA หรือโครงการแลกเปลี่ยน แล้วเชื่อมรายการที่เกี่ยวข้องกันไว้ในฟอร์ม' } },
+        { roles: ['coordinator', 'staff', 'executive'], guide: 'edit-partner', image: 'board-filter.jpg',
+          th: { title: 'ค้นหาและแก้ไขรายการ', text: 'เลือกหมวดในเมนูงาน เช่น คู่ความร่วมมือ กิจกรรม หรือข้อตกลง MoU / MoA แล้วค้นหา กรอง และเปิดรายละเอียดเพื่อแก้ไขหรือบันทึกประวัติ' } },
+        { roles: ['coordinator', 'staff', 'executive'], guide: 'create-exchange', image: 'exchange-list.jpg',
+          th: { title: 'โครงการแลกเปลี่ยน', text: 'เลือก โครงการแลกเปลี่ยน ในเมนูงานเพื่อเพิ่มโครงการ จัดการผู้เข้าร่วม และเปลี่ยนสถานะโครงการ' } },
         { roles: ['coordinator', 'staff', 'executive'], guide: 'upload', image: 'documents.jpg',
           th: { title: 'แนบเอกสารแบบส่วนตัว', text: 'แนบ PDF, DOCX หรือรูปภาพในรายละเอียดงาน และเลือกสิทธิ์อ่านเอง ไฟล์แนบไม่กลายเป็นไฟล์สาธารณะแม้ข้อมูลสรุปของงานจะเป็น Public' } },
-        { roles: ['coordinator', 'staff', 'executive'], guide: 'import-forms', image: 'import-preview.jpg',
-          th: { title: 'รวม Feedback และนำเข้าแบบฟอร์ม', text: 'อ่าน Comment และ Form Feedback ในที่เดียว นำเข้าคำตอบจาก Google Forms เป็นไฟล์ .xlsx หรือ .csv พร้อมดูตัวอย่างก่อนยืนยัน' } },
+        { roles: ['coordinator', 'staff', 'executive'], guide: 'feedback-inbox', image: 'feedback-inbox.jpg',
+          th: { title: 'รวม Feedback และนำเข้าแบบฟอร์ม', text: 'เลือก รวม Feedback ในเมนูงานเพื่ออ่าน Comment และ Form Feedback ในที่เดียว และนำเข้าคำตอบจาก Google Forms เป็นไฟล์ .xlsx หรือ .csv พร้อมดูตัวอย่างก่อนยืนยัน' } },
         { roles: ['staff', 'executive'], guide: 'overview', image: 'overview-filter.jpg',
-          th: { title: 'ภาพรวมความร่วมมือและ Stakeholder', text: 'กดภาพรวมความร่วมมือเพื่อดูสรุปกิจกรรม ข้อตกลง การแลกเปลี่ยน และ Feedback ตามช่วงวันที่ แล้วส่งออกเป็น CSV ได้' } }
+          th: { title: 'ภาพรวมความร่วมมือ', text: 'เลือก ภาพรวมความร่วมมือ ในเมนูงานเพื่อดูสรุปกิจกรรม ข้อตกลง การแลกเปลี่ยน และ Feedback ตามช่วงวันที่ แล้วส่งออกเป็น CSV ได้' } },
+        { roles: ['executive'], guide: 'roles', image: 'roles-choice.jpg',
+          th: { title: 'จัดการสิทธิ์ผู้ใช้', text: 'เลือก จัดการสิทธิ์ผู้ใช้ ในเมนูงานเพื่อมอบหมาย เปลี่ยน หรือถอนบทบาทของบัญชีในหลักสูตรที่คุณดูแล' } }
     ];
     const FINAL = { image: 'pause.jpg', guide: null,
-        th: { title: 'ต้องการวิธีใช้ทีละขั้น', text: 'กดปุ่ม ? คู่มือ มุมขวาบน หรือกด F1 ได้ทุกหน้า และเปิดแนะนำฟีเจอร์ซ้ำได้จากปุ่ม แนะนำฟีเจอร์' },
-        en: { title: 'Need step-by-step help?', text: 'Select ? Guide at the top right or press F1 on any page. You can replay this tour from the Feature tour button.' } };
+        th: { title: 'ต้องการวิธีใช้ทีละขั้น', text: 'กดปุ่ม ? คู่มือ ที่ header หรือกด F1 ได้ทุกหน้า และเปิดแนะนำฟีเจอร์ซ้ำได้จากปุ่ม ✦ แนะนำฟีเจอร์' },
+        en: { title: 'Need step-by-step help?', text: 'Select ? Guide in the header or press F1 on any page. You can replay this tour from the ✦ Feature tour button.' } };
     const COPY = {
         th: { dialog: 'แนะนำฟีเจอร์ CSTUHub', skip: 'ข้าม', back: 'ย้อนกลับ', next: 'ถัดไป', done: 'เริ่มใช้งาน', manual: 'อ่านวิธีใช้ในคู่มือ →', step: (i, n) => `${i} / ${n}`, goto: i => `ไปสไลด์ ${i}`, imageError: 'โหลดภาพไม่ได้ ข้อความยังอ่านได้ตามปกติ' },
         en: { dialog: 'CSTUHub feature tour', skip: 'Skip', back: 'Back', next: 'Next', done: 'Get started', manual: 'Read how in the guide →', step: (i, n) => `${i} / ${n}`, goto: i => `Go to slide ${i}`, imageError: 'Could not load the image. The text is still available.' }
@@ -47,13 +59,17 @@
         return found;
     }
     function tier(set) { return RANK.find(r => set.has(r)); }
-    function slidesFor(set) {
+    function page() { return document.body?.classList?.contains('work-home') ? 'work' : 'public'; }
+    function slidesFor(set, where = page()) {
         const signedIn = set.size > 1;
-        const list = SLIDES.filter(s => s.roles.some(r => set.has(r)))
-            // A signed-in user does not need the sign-in slide.
-            .filter(s => !(signedIn && s.guide === 'login'));
+        const forRole = list => list.filter(s => s.roles.some(r => set.has(r)));
+        const work = where === 'work' ? forRole(WORK_SLIDES) : [];
+        // A signed-in user does not need the sign-in slide.
+        const list = work.length ? work : forRole(SLIDES).filter(s => !(signedIn && s.guide === 'login'));
         return [...list, FINAL];
     }
+    // Seen separately per page and role tier; the public key keeps its original name.
+    function storageKey(set, where = page()) { return STORAGE_PREFIX + (where === 'work' ? 'work:' : '') + tier(set); }
     function language(set) {
         // Internal role pages are Thai only, like the manual.
         return set.size === 1 && window.CstuLanguage?.language?.() === 'en' ? 'en' : 'th';
@@ -64,7 +80,7 @@
     };
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
-    let dialog, index = 0, slides = [], lang = 'th', returnFocus = null, activeTier = 'public';
+    let dialog, index = 0, slides = [], lang = 'th', returnFocus = null, activeKey = STORAGE_PREFIX + 'public';
 
     function build() {
         if (dialog) return;
@@ -106,7 +122,7 @@
         dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
         dialog.addEventListener('click', e => { if (e.target === dialog) close(); });
         dialog.addEventListener('close', () => {
-            storage.set(STORAGE_PREFIX + activeTier, '1');
+            storage.set(activeKey, '1');
             document.documentElement.classList.remove('tour-open');
             if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
         });
@@ -157,7 +173,7 @@
         build();
         if (dialog.open) return;
         const set = roles();
-        activeTier = tier(set);
+        activeKey = storageKey(set);
         slides = slidesFor(set);
         lang = language(set);
         index = 0;
@@ -173,7 +189,7 @@
         if (navigator.webdriver) return false;
         if (document.querySelector('dialog[open]')) return false;
         if (new URLSearchParams(location.search).has('view')) return false;
-        return !storage.get(STORAGE_PREFIX + tier(roles()));
+        return !storage.get(storageKey(roles()));
     }
     let autoTimer = 0;
     function scheduleAuto(delay, tries = 3) {
@@ -201,5 +217,5 @@
     window.addEventListener('load', () => scheduleAuto(1800), { once: true });
     window.addEventListener('authchange', () => { if (!dialog?.open) scheduleAuto(900); });
 
-    window.CstuFeatureTour = { open: () => open(), close, slidesFor, tier, STORAGE_PREFIX };
+    window.CstuFeatureTour = { open: () => open(), close, slidesFor, tier, storageKey, STORAGE_PREFIX };
 })();
