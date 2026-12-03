@@ -33,6 +33,6 @@ page = page.replace('</title>', tag => `${tag}
     <style>@media (prefers-reduced-motion: no-preference) { @supports selector(:active-view-transition-type(staff-shortcut)) { @view-transition { navigation: auto; types: staff-shortcut; } } }</style>
     <script>
 ${shortcuts}    </script>`)
- .replace('</head>', '<link rel="stylesheet" href="assets/staff-landing.css?v=dialog-focus-grey">\n</head>');
+ .replace('</head>', '<link rel="stylesheet" href="assets/staff-landing.css?v=dialog-focus-grey">\n<link rel="stylesheet" href="assets/work-desk.css?v=1">\n</head>');
 if (!page.includes('assets/proposal-board.js')) throw new Error('build-role-home: proposal scripts were not injected into work.html');
 fs.writeFileSync('public/work.html', page);
