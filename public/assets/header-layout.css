@@ -1,0 +1,61 @@
+/* Header layout (desktop and tablet).
+   1. Controls whose label changes with TH/EN get a fixed footprint, so the
+      language switch and its neighbours never move when the language changes.
+   2. The rail is wider, giving search more room at rest.
+   3. While search is in use it expands over the switch, tour and guide;
+      the logo and the account / sign-out area stay in place. */
+@media (min-width: 768px) {
+    .navbar {
+        --nav-gap: 16px;
+        width: min(1280px, calc(100% - 48px));
+        gap: var(--nav-gap);
+    }
+    .navbar .search-wrapper { flex: 1 1 auto; min-width: 0; max-width: none; }
+    .navbar .search-btn { min-inline-size: 96px; }
+
+    /* Fixed widths sized for the longer of the Thai and English labels. */
+    .navbar > .tour-trigger { inline-size: 140px; justify-content: center; margin-inline: 0; }
+    /* manual.css forces width:auto, so lock this one with min-width. */
+    .navbar > .manual-trigger.manual-labelled-trigger { min-inline-size: 84px; margin-inline: 0; }
+    .navbar > .public-language { inline-size: 80px; justify-content: center; }
+    .navbar #authNavButtons > :is(a, button).login-btn {
+        min-inline-size: 124px; justify-content: center; text-align: center;
+    }
+
+    .navbar > :is(.public-language, .tour-trigger, .manual-trigger) {
+        max-inline-size: 160px;
+        transition: max-inline-size 320ms cubic-bezier(.22, 1, .36, 1),
+            margin-inline-start 320ms cubic-bezier(.22, 1, .36, 1),
+            padding-inline 320ms cubic-bezier(.22, 1, .36, 1),
+            border-width 320ms ease, opacity 200ms ease;
+    }
+    /* Stay expanded while suggestions are open so a click is not moved away. */
+    .navbar:is(:has(> .search-wrapper:focus-within), :has(#searchSuggestions[style*="block"]))
+        > :is(.public-language, .tour-trigger, .manual-trigger) {
+        max-inline-size: 0;
+        min-inline-size: 0;
+        margin-inline-start: calc(-1 * var(--nav-gap));
+        padding-inline: 0;
+        border-width: 0;
+        opacity: 0;
+        overflow: clip;
+        pointer-events: none;
+    }
+}
+@media (min-width: 768px) and (max-width: 1100px) {
+    .navbar { --nav-gap: 12px; width: calc(100% - 32px); padding-inline: 18px; }
+    .navbar .logo { padding-right: 12px; }
+    .navbar .auth-buttons { padding-left: 12px; }
+}
+/* On tablets the tour button is icon-only (as on phones) to leave room for search;
+   its accessible name stays on aria-label. */
+@media (min-width: 768px) and (max-width: 1100px) {
+    .navbar > .tour-trigger { inline-size: 34px; padding-inline: 0; }
+    .navbar > .tour-trigger .tour-trigger-label {
+        position: absolute; width: 1px; height: 1px; overflow: hidden;
+        clip: rect(0 0 0 0); white-space: nowrap;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .navbar > :is(.public-language, .tour-trigger, .manual-trigger) { transition: none; }
+}
