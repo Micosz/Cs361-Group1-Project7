@@ -1,6 +1,6 @@
 <mxfile host="Electron" agent="CSTUHub final diagram build (from V4 drawio)">
   <diagram id="cstuhub-architecture-details" name="CSTUHub Architecture — Details">
-    <mxGraphModel dx="4285" dy="2679" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="5700" pageHeight="5550" math="0" shadow="0">
+    <mxGraphModel dx="4285" dy="2679" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="5700" pageHeight="6390" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -681,6 +681,84 @@
         </mxCell>
         <mxCell id="d-rules" value="• Activity นับเมื่อ agreementIds มีข้อตกลงนั้นและ periodDate อยู่ในช่วง · Exchange นับเมื่อช่วง start–end ซ้อนช่วงที่เลือก [CODE]&lt;br&gt;• นักศึกษายืนยันสิทธิ์ = passed + confirmedAt นับไม่ซ้ำคน; passed ที่ยังไม่ยืนยันแสดงแยกไม่นับรวม [CODE]&lt;br&gt;• Form Feedback ผูกกิจกรรม / Exchange นับเข้าข้อตกลงนั้น; ผูก Partner อย่างเดียวแสดง &quot;ยังไม่ระบุข้อตกลง&quot; ไม่บวกเข้าฉบับใด [CODE] · นำเข้าไฟล์เดิมซ้ำ → 409 DUPLICATE_FORM_IMPORT [LIVE 2 ธ.ค.]&lt;br&gt;• Staff / Executive เห็นตัวเลขเดียวกัน; coordinator เรียก /api/overview → 403 [LIVE 2 ธ.ค.] (E35)&lt;br&gt;• Coordinator อ่าน Form Feedback ใน scope เดียวกันได้ แต่นำเข้า / ลบ / เปิดรายการแม่ไม่ได้ (#206) [LIVE 2 ธ.ค.]" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=16;fontColor=#232F3E;spacing=4;" vertex="1" parent="1">
           <mxGeometry x="120" y="5296" width="2580" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="h07" value="&lt;b&gt;07 / TRUST BOUNDARIES — ด่านตรวจเมื่อข้อมูลข้ามเขต (ตรงกับเส้นประแดง TB1–TB5 ใน Overview)&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=22;fontColor=#D13212;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="80" y="5550" width="2400" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="tbh-0" value="&lt;b&gt;TB&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FDECEA;strokeColor=#D13212;fontSize=17;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="120" y="5620" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="tbh-1" value="&lt;b&gt;ข้ามจาก → ไป&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FDECEA;strokeColor=#D13212;fontSize=17;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="290" y="5620" width="560" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="tbh-2" value="&lt;b&gt;ด่านตรวจที่เส้นนี้&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FDECEA;strokeColor=#D13212;fontSize=17;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="850" y="5620" width="1250" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="tbh-3" value="&lt;b&gt;หลักฐาน&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FDECEA;strokeColor=#D13212;fontSize=17;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="2100" y="5620" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-0-0" value="&lt;b&gt;TB1&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=17;fontColor=#D13212;arcSize=6;align=center;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="120" y="5670" width="170" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-0-1" value="&lt;b&gt;Internet → Edge&lt;/b&gt;&lt;br&gt;Browser → CloudFront / Amplify (HTTPS)&lt;br&gt;Browser → S3 ด้วย signed URL" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="290" y="5670" width="560" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-0-2" value="WAF CSTUHub-Singapore-Firewall: IpReputation · CommonRuleSet · KnownBadInputs, default Allow [LIVE 2 ธ.ค.]&lt;br&gt;HTTPS เท่านั้น · S3 upload / download ใช้ presigned URL อายุสั้นที่ CSTUHubAuth ออกให้หลังตรวจสิทธิ์แล้ว" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="850" y="5670" width="1250" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-0-3" value="E33 (A) · E22" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="2100" y="5670" width="600" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-1-0" value="&lt;b&gt;TB2&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=17;fontColor=#D13212;arcSize=6;align=center;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="120" y="5782" width="170" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-1-1" value="&lt;b&gt;Edge → App&lt;/b&gt;&lt;br&gt;API Gateway → Lambda CSTUHubAuth" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="290" y="5782" width="560" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-1-2" value="Stage throttling rate 50 / burst 100 [LIVE 2 ธ.ค.]&lt;br&gt;Session ทึบ เก็บเฉพาะ hash + TTL ใน CSTUHub-Sessions · ตรวจ Origin + CSRF ทุกคำขอที่เปลี่ยนข้อมูล&lt;br&gt;บทบาท / scope / การมอบหมาย ตรวจที่ backend ทุกคำขอ · Cache-Control: private, no-store" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="850" y="5782" width="1250" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-1-3" value="E21 (L) · E35 coordinator 403 / 404 (A) · E33" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="2100" y="5782" width="600" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-2-0" value="&lt;b&gt;TB3&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=17;fontColor=#D13212;arcSize=6;align=center;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="120" y="5894" width="170" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-2-1" value="&lt;b&gt;App → Data&lt;/b&gt;&lt;br&gt;CSTUHubAuth / fetchPartnersData → DynamoDB 6 ตาราง, S3 private" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="290" y="5894" width="560" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-2-2" value="Lambda เข้าถึงข้อมูลด้วย IAM execution role เท่านั้น (เช่น CSTUHubAuthExecutionRole) ไม่มี key ฝังในโค้ด&lt;br&gt;DynamoDB / S3 ไม่มีทางเข้าสาธารณะ · S3 Block Public Access 4 ข้อ · BucketOwnerEnforced · SSE-S3 · policy ปฏิเสธคำขอที่ไม่ใช่ HTTPS" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="850" y="5894" width="1250" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-2-3" value="E22 · E33 (A)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="2100" y="5894" width="600" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-3-0" value="&lt;b&gt;TB4&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=17;fontColor=#D13212;arcSize=6;align=center;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="120" y="6006" width="170" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-3-1" value="&lt;b&gt;ระบบเรา → TU&lt;/b&gt;&lt;br&gt;tuAuthLogin → TU authentication API" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="290" y="6006" width="560" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-3-2" value="รหัสผ่านส่งต่อแบบ server-to-server ผ่าน HTTPS และไม่ถูกเก็บ · รับกลับเฉพาะผลยืนยันตัวตน&lt;br&gt;จากนั้น CSTUHubAuth ออก session ของระบบเอง (ไม่มีข้อมูลสิทธิ์อยู่ฝั่ง browser)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="850" y="6006" width="1250" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-3-3" value="E03 [CODE]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="2100" y="6006" width="600" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-4-0" value="&lt;b&gt;TB5&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=17;fontColor=#D13212;arcSize=6;align=center;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="120" y="6118" width="170" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-4-1" value="&lt;b&gt;CI/CD → AWS&lt;/b&gt;&lt;br&gt;GitHub Actions → CSTUHubGitHubAuthDeployRole" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="290" y="6118" width="560" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-4-2" value="Job deploy รันเฉพาะ push ไป main (ไม่รันจาก pull request) · assume role ผ่าน OIDC ได้ credential อายุสั้น ไม่มี access key ใน GitHub&lt;br&gt;สิทธิ์ deploy จำกัดเฉพาะ Lambda 4 ฟังก์ชัน (#247)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="850" y="6118" width="1250" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-4-3" value="E12 · E13" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E5B4AE;fontSize=15;fontColor=#232F3E;arcSize=6;align=left;verticalAlign=middle;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="2100" y="6118" width="600" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="tb-gaps" value="&lt;b&gt;ช่องว่างที่ยอมรับ:&lt;/b&gt; WAF ไม่มี rate-based rule (ใช้ throttling ที่ API Gateway แทน) [LIVE 2 ธ.ค.] · การยืนยันตัวตนพึ่งระบบ TU · ยังไม่มี security scan อัตโนมัติ (ตารางที่ 7 ใน Final Report)" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=16;fontColor=#232F3E;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="120" y="6250" width="2580" height="70" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
