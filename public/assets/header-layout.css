@@ -32,10 +32,10 @@
            (e.g. on Search) lands before the Search button moves. */
         transition-delay: 300ms;
     }
-    /* Expand while typing (not while the Search button holds focus), while a press in the
-       search box is still down (the input blurs on mousedown; the button must not move
-       before mouseup), and while suggestions are open so a click on one is not moved away. */
-    .navbar:is(:has(#searchInput:focus), :has(.search-wrapper:active), :has(#searchSuggestions[style*="block"]))
+    /* Expand while typing (not while the Search button holds focus) and while suggestions
+       are open so a click on one is not moved away. Nothing expands on a press alone:
+       a click on Search from rest must not move the button under the pointer. */
+    .navbar:is(:has(#searchInput:focus), :has(#searchSuggestions[style*="block"]))
         > :is(.public-language, .tour-trigger, .manual-trigger) {
         max-inline-size: 0;
         min-inline-size: 0;
@@ -63,6 +63,13 @@
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    /* No animation, but keep the delay before giving space back (see above). */
-    .navbar > :is(.public-language, .tour-trigger, .manual-trigger) { transition-duration: 0s; }
+    /* No animation, but keep the delay before giving space back (see above), so a click
+       on Search that blurs the input still lands. styles.css sets transition:none!important
+       on everything under reduced motion; this more specific rule overrides it. */
+    .navbar > :is(.public-language, .tour-trigger, .manual-trigger) {
+        transition: max-inline-size 0s 300ms, margin-inline-start 0s 300ms, padding-inline 0s 300ms,
+            border-width 0s 300ms, opacity 0s 300ms !important;
+    }
+    .navbar:is(:has(#searchInput:focus), :has(#searchSuggestions[style*="block"]))
+        > :is(.public-language, .tour-trigger, .manual-trigger) { transition-delay: 0s !important; }
 }
