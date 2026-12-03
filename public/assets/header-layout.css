@@ -130,3 +130,18 @@
         position: absolute; top: 100%; right: 10px; margin: 6px 0;
     }
 }
+
+/* Opening sequence: every header control enters with the glass capsule
+   (constellation.css animates only the logo, search, guide and auth box). */
+@media (prefers-reduced-motion: no-preference) {
+    .navbar:not(.header-settled) > :is(.tour-trigger, .public-language) {
+        animation: header-content-enter 333ms 567ms cubic-bezier(.22, 1, .36, 1) both;
+    }
+}
+/* On phones #authNavButtons is display:contents and draws no box of its own, so
+   its account summary and sign-in / sign-out button animate individually. */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+    .navbar:not(.header-settled) > #authNavButtons > * {
+        animation: header-content-enter 333ms 567ms cubic-bezier(.22, 1, .36, 1) both;
+    }
+}
