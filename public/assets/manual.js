@@ -144,9 +144,9 @@
         host.append(uiNode('p','สิทธิ์ขึ้นกับบทบาท ขอบเขต และงานที่ได้รับมอบหมาย ภาพประกอบถ่ายจากเว็บจริง ชื่อรายการอาจต่างจากข้อมูลของคุณ','manual-caption'));host.scrollTop=0;
         if (focusHeading) heading.focus({ preventScroll: true });
     }
-    async function open(source) {
+    async function open(source, requested=null) {
         build();if(modal.open)return;
-        const suggested=contextGuide(source);
+        const suggested=requested||contextGuide(source);
         returnFocus=source||document.activeElement;scrollPositions=rememberScroll();scroll={x:window.scrollX,y:window.scrollY};overflow=document.body.style.overflow;document.body.style.overflow='hidden';modal.showModal();
         const run=++generation,host=modal.querySelector('#manual-content');host.replaceChildren(uiNode('p','กำลังโหลดคู่มือ…'));modal.querySelector('#manual-toc').replaceChildren();
         try {if(!data){pending ||= fetch(new URL('manual-data.json',assetBase)).then(r=>{if(!r.ok)throw Error();return r.json();}).finally(()=>pending=null);data=await pending;}
@@ -180,7 +180,8 @@
     const addContext=()=>{
         if(embedded)return;
         for(const d of document.querySelectorAll('dialog[open], #detailModal .modal-content[role="dialog"]')){
-            if(d===modal||d===viewer)continue;
+            // The feature tour already links to the manual from each slide.
+            if(d===modal||d===viewer||d.classList.contains('tour-dialog'))continue;
             // A reused record dialog may acquire its toolbar after async data loads.
             // Move existing help into it: a third direct grid child displaces both columns.
             const b=d.querySelector('.manual-context-trigger')||button(true);
@@ -198,5 +199,6 @@
     window.addEventListener('message',e=>{if(!embedded&&e.origin===location.origin&&e.data?.type==='cstu-manual-open'&&[...document.querySelectorAll('iframe')].some(f=>f.contentWindow===e.source))open(document.activeElement);});
     document.addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();if(embedded)window.parent.postMessage({type:'cstu-manual-open'},location.origin);else open(document.activeElement);}});
     window.addEventListener('authchange',()=>{data && modal?.open && close();});
-    window.CstuManual={open:()=>open(document.activeElement)};
+    // An optional guide id lets the feature tour jump straight to the matching chapter.
+    window.CstuManual={open:(guide)=>open(document.activeElement, typeof guide==='string'?guide:null)};
 })();

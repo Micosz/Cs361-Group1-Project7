@@ -189,6 +189,8 @@ window.CstuPublicEnglish = Object.freeze({
     "ส่งความคิดเห็นไม่ได้ กรุณาลองใหม่": "Could not post your comment. Try again.",
 
     "? คู่มือ": "? Guide",
+    "แนะนำฟีเจอร์": "Feature tour",
+    "เปิดแนะนำฟีเจอร์": "Open feature tour",
     "คู่มือการใช้งาน": "User guide",
     "เปิดคู่มือการใช้งาน": "Open user guide",
     "ปิดคู่มือ ×": "Close guide ×",
