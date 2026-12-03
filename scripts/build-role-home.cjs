@@ -9,13 +9,18 @@ page = page.replace('<title data-ui>กระดานข้อมูล | CSTUH
  .replace(/    <div class="hero-scroll">[\s\S]*?(?=    <div class="board-scene">)/, '')
  .replace(/    <script src="assets\/(opening|constellation|header-motion)\.js[^>]*><\/script>\n/g, '')
  .replace('</head>', '<link rel="stylesheet" href="assets/work-home.css?v=proposal-workflow-2">\n</head>');
-page = page.replace('    <script src="assets/role-home.js?v=browse-shortcuts" defer></script>', [
+// Match any cache version so bumping role-home.js in index.html cannot silently drop
+// the proposal scripts from work.html; the work copy keeps the same version plus "-work".
+const roleHome = /    <script src="assets\/role-home\.js(?:\?v=([^"]*))?" defer><\/script>/;
+const roleHomeVersion = (page.match(roleHome) || [])[1];
+if (roleHomeVersion === undefined) throw new Error('build-role-home: role-home.js script tag not found in public/index.html');
+page = page.replace(roleHome, [
  '    <script src="assets/proposal-avatars.js?v=1" defer></script>',
  '    <script src="assets/proposal-editor.js?v=2" defer></script>',
  '    <script src="assets/proposal-destination.js?v=2" defer></script>',
  '    <script src="assets/proposal-flow.js?v=2" defer></script>',
  '    <script src="assets/proposal-board.js?v=2" defer></script>',
- '    <script src="assets/role-home.js?v=proposal-board-1" defer></script>'
+ `    <script src="assets/role-home.js?v=${roleHomeVersion}-work" defer></script>`
 ].join('\n'));
 page = page.replace('assets/records.js?v=role-home-1','assets/records.js?v=proposal-board-1');
 const shell = fs.readFileSync('public/partials/work-home.html', 'utf8');
@@ -28,6 +33,6 @@ page = page.replace('</title>', tag => `${tag}
     <style>@media (prefers-reduced-motion: no-preference) { @supports selector(:active-view-transition-type(staff-shortcut)) { @view-transition { navigation: auto; types: staff-shortcut; } } }</style>
     <script>
 ${shortcuts}    </script>`)
- .replace('</head>', '<link rel="stylesheet" href="assets/staff-landing.css?v=dialog-focus-grey">\n<link rel="stylesheet" href="assets/work-desk.css?v=1">\n</head>')
- .replace('assets/role-home.js?v=proposal-board-1','assets/role-home.js?v=staff-desk-3');
+ .replace('</head>', '<link rel="stylesheet" href="assets/staff-landing.css?v=dialog-focus-grey">\n<link rel="stylesheet" href="assets/work-desk.css?v=1">\n</head>');
+if (!page.includes('assets/proposal-board.js')) throw new Error('build-role-home: proposal scripts were not injected into work.html');
 fs.writeFileSync('public/work.html', page);
