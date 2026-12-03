@@ -206,19 +206,26 @@ for (const [width, height, touch] of [[320, 707, true], [390, 844, true], [1280,
   });
 }
 
-test('closing help from an organization detail returns to that same help button', async ({ page }) => {
+test('help from an organization detail opens with F1 and closing it returns to that detail', async ({ page }) => {
   await visit(page);
   await page.locator('#searchInput').fill('เครือข่ายสมมติ 3');
   const row = page.locator('#collaboratorGrid').getByRole('button', { name: 'เครือข่ายสมมติ 3', exact: true });
   await row.click();
   const detail = page.getByRole('dialog', { name: 'เครือข่ายสมมติ 3', exact: true });
-  const opener = detail.getByRole('button', { name: 'เปิดคู่มือการใช้งาน' });
-  const { dialog, input, results } = await openManual(page, opener);
+  await expect(detail).toBeVisible();
+  // Help lives only in the header (and the floating login button); dialogs no longer carry their own.
+  await expect(detail.getByRole('button', { name: 'เปิดคู่มือการใช้งาน' })).toHaveCount(0);
+  const returnTo = await detail.evaluate(el => el.contains(document.activeElement));
+  expect(returnTo).toBe(true);
+  await page.keyboard.press('F1');
+  const dialog = page.getByRole('dialog', { name: 'คู่มือการใช้งาน', exact: true });
+  await expect(dialog.locator('#manual-toc button').first()).toBeVisible();
+  const input = dialog.locator('#manual-search'), results = dialog.locator('#manual-toc');
   await input.fill('พักการเคลื่อนไหวพื้นหลัง');
   await results.getByRole('button', { name: 'พักการเคลื่อนไหวพื้นหลัง', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(detail).toBeVisible();
-  await expect(opener).toBeFocused();
+  await expect.poll(() => detail.evaluate(el => el.contains(document.activeElement))).toBe(true);
   await expect(page.locator('#searchInput')).toHaveValue('เครือข่ายสมมติ 3');
 });
