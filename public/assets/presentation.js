@@ -66,14 +66,17 @@
         }
         const compact = matchMedia('(max-width: 767px), (max-height: 500px)');
         const timing = { duration: compact.matches ? 240 : 453, easing: 'cubic-bezier(.22,1,.36,1)' };
-        document.querySelectorAll('.hero-heading span').forEach((line, index) => {
+        // While the opening (opening.js) owns the welcome scene it reveals the message and cards
+        // itself; an entrance here would show the cards over the loading shape.
+        const openingOwnsHero = !!document.querySelector('.hero-section:is(.intro-pending, .intro-playing)');
+        if (!openingOwnsHero) document.querySelectorAll('.hero-heading span').forEach((line, index) => {
             animate(line, [
                 { opacity: .2, clipPath: 'inset(0 0 100% 0)', transform: 'translateY(30px)' },
                 { opacity: 1, clipPath: 'inset(0)', transform: 'none' }
             ], { ...timing, delay: index * (65 / 1.5) });
         });
         const scene = document.querySelector('.hero-animation');
-        if (scene) animate(scene, [
+        if (scene && !openingOwnsHero) animate(scene, [
             { opacity: .3, clipPath: 'inset(14% 8% 14% 8% round 32px)' },
             { opacity: 1, clipPath: 'inset(0 round 32px)' }
         ], { duration: compact.matches ? 233 : 600, easing: 'cubic-bezier(.16,1,.3,1)' });

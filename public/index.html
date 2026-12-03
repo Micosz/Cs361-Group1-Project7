@@ -57,8 +57,8 @@
     <script src="assets/records.js?v=roles-page-2" defer></script>
     <script src="assets/role-menu.js?v=v6-single-load-1" defer></script>
     <script src="assets/filter-presentation.js?v=range-inline-notes" defer></script>
-    <script src="assets/presentation.js?v=intro-balanced-1" defer></script>
-    <script src="assets/opening.js?v=intro-no-gap-1" defer></script>
+    <script src="assets/presentation.js?v=intro-first-paint-1" defer></script>
+    <script src="assets/opening.js?v=intro-first-paint-1" defer></script>
     <script src="assets/constellation.js?v=intro-balanced-1" defer></script>
     <script src="assets/header-motion.js?v=1" defer></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
@@ -129,6 +129,17 @@
     <div class="hero-scroll">
     <section class="hero-section container">
         <div class="hero-loading" aria-hidden="true"></div>
+        <script>
+            // Start in the loading state from the first paint, so the message does not show,
+            // switch to the loading shape and come back once opening.js (deferred) runs.
+            // opening.js clears it when it skips the intro; the timeout covers a failed load.
+            (() => {
+                const hero = document.currentScript.parentElement;
+                if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.hash || scrollY > 16) return;
+                hero.classList.add('intro-pending');
+                setTimeout(() => { if (!hero.classList.contains('intro-playing')) hero.classList.remove('intro-pending'); }, 5000);
+            })();
+        </script>
         <div class="spatial-track" aria-hidden="true">
             <div class="spatial-stage">
                 <div class="spatial-light"></div>
