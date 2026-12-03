@@ -30,3 +30,13 @@
     #manual-toc.manual-search-results { display: block; overflow: visible; }
     #manual-toc.manual-search-results button { width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
+/* Phone image viewer: the desktop viewer forces a 720px-wide image, which overflowed a
+   375px screen and needed sideways scrolling. Fit the image to the screen instead;
+   pinch-zoom still works for detail. */
+@media(max-width:767px){
+.manual-image-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow-x:hidden}
+.manual-image-dialog[open]{display:flex;flex-direction:column}
+.manual-image-dialog .manual-close{flex:none;margin-bottom:8px}
+.manual-image-dialog .manual-figure{flex:1;display:flex;align-items:center;min-height:0}
+.manual-image-dialog .manual-image-wrap{min-width:0;width:100%}
+}
