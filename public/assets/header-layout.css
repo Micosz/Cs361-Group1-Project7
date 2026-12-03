@@ -2,7 +2,7 @@
    1. Controls whose label changes with TH/EN get a fixed footprint, so the
       language switch and its neighbours never move when the language changes.
    2. The rail is wider, giving search more room at rest.
-   3. While search is in use it expands over the switch, tour and guide;
+   3. While the search input is focused it expands over the switch, tour and guide;
       the logo and the account / sign-out area stay in place. */
 @media (min-width: 768px) {
     .navbar {
@@ -28,9 +28,13 @@
             margin-inline-start 320ms cubic-bezier(.22, 1, .36, 1),
             padding-inline 320ms cubic-bezier(.22, 1, .36, 1),
             border-width 320ms ease, opacity 200ms ease;
+        /* Wait before giving the space back, so a click that blurs the input
+           (e.g. on Search) lands before the Search button moves. */
+        transition-delay: 300ms;
     }
-    /* Stay expanded while suggestions are open so a click is not moved away. */
-    .navbar:is(:has(> .search-wrapper:focus-within), :has(#searchSuggestions[style*="block"]))
+    /* Expand only while typing (not while the Search button holds focus), and stay
+       expanded while suggestions are open so a click on one is not moved away. */
+    .navbar:is(:has(#searchInput:focus), :has(#searchSuggestions[style*="block"]))
         > :is(.public-language, .tour-trigger, .manual-trigger) {
         max-inline-size: 0;
         min-inline-size: 0;
@@ -40,6 +44,7 @@
         opacity: 0;
         overflow: clip;
         pointer-events: none;
+        transition-delay: 0s;
     }
 }
 @media (min-width: 768px) and (max-width: 1100px) {
