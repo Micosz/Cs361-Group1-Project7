@@ -1,0 +1,62 @@
+/* Feature tour: matches the manual's palette so both help surfaces read as one system. */
+.tour-trigger{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;margin-inline:8px 0;border:1px solid #d9c6cc;border-radius:999px;background:#fff;color:#a4002a;font:600 14px 'Noto Sans Thai',system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px #31000c0c}
+.tour-trigger:hover{background:#fff0f4;border-color:#c90032}
+.tour-trigger:focus-visible{outline:3px solid #007caa;outline-offset:3px}
+.tour-trigger-icon{font-size:13px;line-height:1}
+
+.tour-dialog{position:fixed;inset:0;margin:auto;width:min(760px,94vw);max-width:94vw;max-height:94dvh;padding:0!important;border:1px solid #e4d7d9;border-radius:24px;background:#fffcf9;color:#272126;box-shadow:0 25px 100px #22000c33;font:16px/1.7 'Noto Sans Thai',system-ui,sans-serif;overflow:auto;overscroll-behavior:contain}
+.tour-dialog::backdrop{background:#23182077;backdrop-filter:blur(4px)}
+html.tour-open{overflow:hidden}
+
+.tour-media{position:relative;background:#f3ecec;border-bottom:1px solid #eadfe2;aspect-ratio:986/707;max-height:52dvh;overflow:hidden}
+.tour-media img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
+.tour-media[data-error]::after{content:attr(data-error);position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-size:14px;color:#6c5a63;background:#f3ecec}
+.tour-media.tour-enter img{animation:tour-in .32s ease-out}
+@keyframes tour-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+
+.tour-body{padding:22px 30px 22px}
+.tour-count{margin:0 0 4px;font-size:12px;letter-spacing:.06em;color:#a4002a;font-weight:600}
+.tour-body h2{margin:0 0 8px;font-size:24px;line-height:1.4}
+.tour-body #tour-text{margin:0;color:#4a3d44;min-height:3.4em}
+.tour-manual{margin:10px 0 0;padding:0;border:0;background:none;color:#a4002a;font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tour-manual[hidden]{display:none}
+
+.tour-dots{display:flex;justify-content:center;gap:8px;margin:18px 0 14px}
+.tour-dot{width:9px;height:9px;padding:0;border:0;border-radius:999px;background:#dccdd1;cursor:pointer;transition:width .2s,background .2s}
+.tour-dot[aria-current]{width:26px;background:#bd0031}
+
+.tour-actions{display:flex;align-items:center;gap:10px}
+.tour-spacer{flex:1}
+.tour-actions button{font:inherit;font-size:15px;border-radius:999px;padding:9px 20px;cursor:pointer;white-space:nowrap}
+.tour-skip{border:0;background:none;color:#6c5a63;padding-inline:4px!important;text-decoration:underline;text-underline-offset:3px}
+.tour-skip[hidden]{display:none}
+.tour-back{border:1px solid #d8cbcf;background:#fff;color:#30272c}
+.tour-back:disabled{opacity:.4;cursor:default}
+.tour-next{border:1px solid #bd0031;background:#bd0031;color:#fff;font-weight:600}
+.tour-next:hover{background:#a4002a}
+.tour-dialog button:focus-visible{outline:3px solid #007caa;outline-offset:3px}
+
+/* Phone header: keep the icon-only tour button on the first row, before the manual button. */
+@media (max-width:767px){
+    .tour-trigger{width:34px;padding:0;justify-content:center;margin-inline:0}
+    .tour-trigger-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+    body:not(.work-home) .navbar:has(> .tour-trigger){grid-template-columns:minmax(0,1fr) auto auto auto}
+    body:not(.work-home) .navbar:has(> .tour-trigger) > .tour-trigger{grid-area:1 / 2}
+    body:not(.work-home) .navbar:has(> .tour-trigger) > .manual-trigger{grid-area:1 / 3}
+    body:not(.work-home) .navbar:has(> .tour-trigger) > #authNavButtons{grid-area:1 / 4}
+    body:not(.work-home) .navbar:has(> .tour-trigger):has(> .public-language) .search-wrapper{grid-area:2 / 1 / 3 / 4}
+    body:not(.work-home) .navbar:has(> .tour-trigger) > .public-language{grid-area:2 / 4}
+}
+@media (max-width:700px){
+    .tour-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;display:flex;flex-direction:column}
+    .tour-media{max-height:42dvh;flex:0 0 auto}
+    .tour-body{flex:1;display:flex;flex-direction:column;padding:18px 18px 20px}
+    .tour-body h2{font-size:20px}
+    .tour-manual{align-self:flex-start}
+    .tour-dots{margin-top:auto}
+    .tour-actions button{padding:9px 16px}
+}
+@media (prefers-reduced-motion:reduce){
+    .tour-media.tour-enter img{animation:none}
+    .tour-dot{transition:none}
+}
