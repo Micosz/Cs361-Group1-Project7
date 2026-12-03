@@ -29,7 +29,6 @@
     }
     function closeDetail() {
         lastTrigger = null;
-        roleFrame?.remove(); roleFrame = null;
         ++detailRevision;
         if (dialog.open) dialog.close();
         $('detail-fields').replaceChildren(); $('detail-actions').replaceChildren(); $('detail-title').textContent = ''; $('detail-status').textContent = '';
@@ -575,27 +574,42 @@
         await load();
         if (scroll && !feedbackInbox) window.dispatchEvent(new Event('cstu:board'));
     }
+    // User-role management is its own page on work.html (?view=roles), not a dialog:
+    // a dismissed dialog left the URL unchanged, so the same menu link could not reopen it.
+    let rolesPage = null;
+    function showRolesStatus(text) { const el = rolesPage?.querySelector('.roles-page-status'); if (el) el.textContent = text; }
     async function openRoles() {
-        if (!feedbackInbox) window.dispatchEvent(new Event('cstu:board'));
+        if (!document.body.classList.contains('work-home')) { location.assign('work.html?view=roles'); return; }
         const fresh = await window.CstuAuth.refresh().catch(() => null);
         const canManageRoles = window.CstuAuth?.managedScopes
             ? window.CstuAuth.managedScopes(fresh).length > 0
             : Boolean(fresh?.capabilities?.some(c => c.active !== false && c.name === 'manageRoles')
                 || fresh?.grants?.some(g => g.active !== false && g.role === 'executive'));
-        if (!canManageRoles) return;
-        const trigger = document.querySelector('#authNavButtons button');
-        closeDetail(); lastTrigger = trigger;
-        $('detail-title').textContent = 'จัดการสิทธิ์ผู้ใช้';
-        const frame = document.createElement('iframe'); frame.title = 'จัดการสิทธิ์ผู้ใช้';
-        roleFrame = frame;
-        frame.src = 'workspace.html?view=roles&embed=roles'; frame.style.cssText = 'width:100%;height:65vh;border:0';
-        $('detail-actions').appendChild(frame); showDetailDialog();
+        if (!rolesPage) {
+            rolesPage = document.createElement('section');
+            rolesPage.id = 'roles-page'; rolesPage.className = 'roles-page'; rolesPage.setAttribute('aria-labelledby','roles-page-title');
+            const heading = document.createElement('h1'); heading.id = 'roles-page-title'; heading.textContent = 'จัดการสิทธิ์ผู้ใช้';
+            heading.className = 'roles-page-title'; // The form below shows the visible heading.
+            const note = document.createElement('p'); note.className = 'roles-page-status'; note.setAttribute('role','status');
+            rolesPage.append(heading, note);
+            (document.querySelector('.board-scene') || document.body).after(rolesPage);
+        }
+        document.body.classList.add('work-roles');
+        window.scrollTo?.({top:0,behavior:'auto'});
+        if (!canManageRoles) { roleFrame?.remove(); roleFrame = null; showRolesStatus('คุณไม่มีสิทธิ์จัดการสิทธิ์ผู้ใช้'); return; }
+        if (!roleFrame) {
+            const frame = document.createElement('iframe'); frame.title = 'จัดการสิทธิ์ผู้ใช้'; frame.className = 'roles-page-frame';
+            frame.src = 'workspace.html?view=roles&embed=roles';
+            roleFrame = frame; rolesPage.append(frame);
+        }
     }
     window.addEventListener('message', event => {
         if (event.origin !== location.origin || event.source !== roleFrame?.contentWindow
             || !['roles-saved','roles-closed'].includes(event.data?.type)) return;
-        roleFrame.remove(); roleFrame = null;
-        dialog.close(); lastTrigger?.focus();
+        if (event.data.type === 'roles-closed') { location.assign('work.html'); return; }
+        // Saved: keep the page and load a fresh form for the next assignment.
+        showRolesStatus('บันทึกสิทธิ์แล้ว เลือกบัญชีถัดไปได้เลย');
+        roleFrame.src = 'workspace.html?view=roles&embed=roles&t=' + Date.now();
     });
     function detailReturnTarget(link) {
         return dialog.open && link && dialog.contains(link) ? lastTrigger : link;
@@ -638,12 +652,12 @@
     $('records-retry').onclick = () => { autoLoadPaused = false; nextCursor ? loadMore() : load(); };
     $('detail-close').onclick = () => dialog.close();
     dialog.addEventListener('click', event => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close(); } });
-    dialog.addEventListener('close', () => { roleFrame?.remove(); roleFrame = null; ++detailRevision; $('detail-fields').replaceChildren(); $('detail-actions').replaceChildren(); lastTrigger?.focus(); });
+    dialog.addEventListener('close', () => { ++detailRevision; $('detail-fields').replaceChildren(); $('detail-actions').replaceChildren(); lastTrigger?.focus(); });
     window.addEventListener('authchange', () => { ++revision; clear(); host.hidden = true; updateTabs([]); load(); });
     window.addEventListener('pageshow', event => { if (event.persisted) load(); });
     const initial = new URLSearchParams(location.search);
     if (!document.body.classList.contains('work-home') && initial.has('admissionActivity') && /^round-[a-f0-9]{64}$/.test(initial.get('admissionRound') || '')) {
         open('activities',null,null,true).then(() => window.openModal(initial.get('admissionActivity'),'activity'));
-    } else if (initial.get('view') === 'roles') { window.dispatchEvent(new Event('cstu:board')); openRoles(); }
+    } else if (initial.get('view') === 'roles') openRoles();
     else open(initial.get('kind') || (['overview','feedback'].includes(initial.get('view')) ? initial.get('view') : 'partners'),initial.get('action'),initial.get('id'),Boolean(initial.size));
 })();

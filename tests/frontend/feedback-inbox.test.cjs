@@ -249,6 +249,8 @@ function createPortalHarness({ reducedMotion = false } = {}) {
         pathname: '/index.html',
         search: '',
         hash: '',
+        assigned: [],
+        assign(url) { this.assigned.push(url); },
         replace() {}
     };
 
@@ -406,7 +408,7 @@ test('Executive public page links to workspace; legacy Feedback link still retur
     assert.ok(h.boardEvents.length >= 1, 'Returning to board should scroll to #board-section');
 });
 
-test('opening Role Manager from Feedback Inbox preserves its content', async () => {
+test('the Role Manager link from the public board goes to its own work page, not a dialog', async () => {
     const h = createPortalHarness();
     await flush();
     const feedbackLink = h.documentObj.createElement('a');
@@ -419,11 +421,10 @@ test('opening Role Manager from Feedback Inbox preserves its content', async () 
     rolesLink.href = 'work.html?view=roles#board-section';
     h.documentObj.clickLink(rolesLink);
     await flush();
-    assert.equal(h.getOrCreate('record-detail').open, true);
-    assert.equal(h.getOrCreate('detail-title').textContent, 'จัดการสิทธิ์ผู้ใช้');
+    assert.deepEqual(h.windowObj.location.assigned, ['work.html?view=roles']);
+    assert.equal(h.getOrCreate('record-detail').open, false);
     assert.equal(h.documentObj.body.classList.contains('feedback-inbox-view'), true);
     assert.equal(h.getOrCreate('records-content').children.length, 3);
-    assert.equal(h.getOrCreate('record-links').children.length, 1);
     assert.equal(h.boardEvents.length, 0);
 });
 
