@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-labelledby="t d">
+  <title id="t">CSTU Hub request flow</title>
+  <desc id="d">Browser to CloudFront WAF, Amplify Hosting, API Gateway HTTP API, Lambda CSTUHubAuth, then DynamoDB and private S3 in ap-southeast-1. tuAuthLogin calls the TU REST API. GitHub Actions deploys four Lambdas through OIDC.</desc>
+  <style>
+    text{font-family:"Inter","Segoe UI",-apple-system,BlinkMacSystemFont,sans-serif}
+    .box{fill:#111827;stroke-width:1.6}
+    .t{fill:#f3f4f6;font-size:15px;font-weight:700}
+    .s{fill:#9ca3af;font-size:12px}
+    .wire{fill:none;stroke:#4b5563;stroke-width:2}
+    .live{fill:none;stroke-width:2.2;stroke-dasharray:5 9;animation:flow 1.4s linear infinite}
+    @keyframes flow{to{stroke-dashoffset:-28}}
+    .ci{animation-duration:2.4s}
+    .halo{animation:halo 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+    @keyframes halo{0%,100%{opacity:.25}50%{opacity:.8}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important}.pkt{display:none}}
+  </style>
+
+  <rect width="1200" height="460" rx="22" fill="#0b1020"/>
+
+  <!-- Region frame -->
+  <rect x="352" y="40" width="822" height="300" rx="16" fill="#0f172a" stroke="#f59e0b" stroke-dasharray="6 6" stroke-opacity=".7"/>
+  <text x="372" y="66" fill="#fbbf24" font-size="13" font-weight="700" letter-spacing="1">AWS · ap-southeast-1 (Singapore)</text>
+
+  <!-- wires -->
+  <path class="wire" d="M150 190H186M318 190H382M512 190H566M712 190H766"/>
+  <path class="wire" d="M912 170C960 170 960 120 1000 120M912 210C960 210 960 260 1000 260"/>
+  <path class="wire" d="M840 230V280"/>
+  <path class="live" stroke="#818cf8" d="M150 190H186M318 190H382M512 190H566M712 190H766"/>
+  <path class="live" stroke="#34d399" d="M912 170C960 170 960 120 1000 120M912 210C960 210 960 260 1000 260"/>
+  <path class="live ci" stroke="#f472b6" d="M240 400H840V350"/>
+
+  <!-- nodes -->
+  <g>
+    <rect class="box" x="30" y="160" width="120" height="60" rx="12" stroke="#6b7280"/>
+    <text class="t" x="90" y="186" text-anchor="middle">🌐 Browser</text>
+    <text class="s" x="90" y="205" text-anchor="middle">public · roles</text>
+  </g>
+  <g>
+    <rect class="box" x="186" y="156" width="132" height="68" rx="12" stroke="#f87171"/>
+    <text class="t" x="252" y="184" text-anchor="middle">🛡️ CloudFront</text>
+    <text class="s" x="252" y="204" text-anchor="middle">AWS WAF</text>
+  </g>
+  <g>
+    <rect class="box" x="382" y="156" width="130" height="68" rx="12" stroke="#a78bfa"/>
+    <text class="t" x="447" y="184" text-anchor="middle">Amplify</text>
+    <text class="s" x="447" y="204" text-anchor="middle">public/ · /api rewrite</text>
+  </g>
+  <g>
+    <rect class="box" x="566" y="156" width="146" height="68" rx="12" stroke="#a78bfa"/>
+    <text class="t" x="639" y="184" text-anchor="middle">API Gateway</text>
+    <text class="s" x="639" y="204" text-anchor="middle">HTTP API · throttling</text>
+  </g>
+  <g>
+    <rect class="halo" x="760" y="144" width="158" height="92" rx="16" fill="none" stroke="#fbbf24" stroke-width="2"/>
+    <rect class="box" x="766" y="150" width="146" height="80" rx="12" stroke="#fbbf24"/>
+    <text class="t" x="839" y="178" text-anchor="middle">λ CSTUHubAuth</text>
+    <text class="s" x="839" y="197" text-anchor="middle">session · CSRF</text>
+    <text class="s" x="839" y="214" text-anchor="middle">RBAC + scope</text>
+  </g>
+  <g>
+    <rect class="box" x="1000" y="88" width="154" height="64" rx="12" stroke="#34d399"/>
+    <text class="t" x="1077" y="115" text-anchor="middle">🗄️ DynamoDB</text>
+    <text class="s" x="1077" y="134" text-anchor="middle">6 tables · On-Demand</text>
+  </g>
+  <g>
+    <rect class="box" x="1000" y="228" width="154" height="64" rx="12" stroke="#34d399"/>
+    <text class="t" x="1077" y="255" text-anchor="middle">🔒 S3 private</text>
+    <text class="s" x="1077" y="274" text-anchor="middle">documents · short links</text>
+  </g>
+  <g>
+    <rect class="box" x="760" y="280" width="160" height="44" rx="10" stroke="#60a5fa"/>
+    <text class="t" x="840" y="307" text-anchor="middle" font-size="13">λ tuAuthLogin → TU API</text>
+  </g>
+
+  <!-- CI/CD -->
+  <g>
+    <rect class="box" x="60" y="376" width="180" height="48" rx="12" stroke="#f472b6"/>
+    <text class="t" x="150" y="406" text-anchor="middle">⚙️ GitHub Actions</text>
+  </g>
+  <text x="540" y="392" text-anchor="middle" fill="#f9a8d4" font-size="13" font-weight="600">test → package → OIDC deploy · 4 Lambdas · no access keys</text>
+
+  <!-- packets -->
+  <g class="pkt">
+    <circle r="6" fill="#c7d2fe"><animateMotion dur="3.2s" repeatCount="indefinite" path="M150 190H766"/></circle>
+    <circle r="6" fill="#c7d2fe"><animateMotion dur="3.2s" begin="1.6s" repeatCount="indefinite" path="M150 190H766"/></circle>
+    <circle r="5" fill="#6ee7b7"><animateMotion dur="2s" begin=".8s" repeatCount="indefinite" path="M912 170C960 170 960 120 1000 120"/></circle>
+    <circle r="5" fill="#6ee7b7"><animateMotion dur="2s" begin="1.8s" repeatCount="indefinite" path="M912 210C960 210 960 260 1000 260"/></circle>
+    <circle r="5" fill="#f9a8d4"><animateMotion dur="4s" repeatCount="indefinite" path="M240 400H840V350"/></circle>
+  </g>
+
+  <text x="30" y="40" fill="#e5e7eb" font-size="18" font-weight="800">Request flow</text>
+  <text x="30" y="62" fill="#9ca3af" font-size="13">every protected call is checked in Lambda</text>
+</svg>

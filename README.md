@@ -1,117 +1,129 @@
 <div align="center">
 
-<p><strong>CS361 · GROUP 1 · PROJECT 7</strong></p>
-
-<h1>☁️ CSTU Hub</h1>
-
-<h3>Program Collaboration &amp; Stakeholder Management System</h3>
-
-<p>ระบบบริหารความร่วมมือและผู้มีส่วนได้ส่วนเสียของหลักสูตร</p>
-
-<img src="https://readme-typing-svg.demolab.com/?font=Fira+Code&amp;size=18&amp;duration=2800&amp;pause=1400&amp;color=818CF8&amp;center=true&amp;vCenter=true&amp;width=680&amp;height=50&amp;lines=Discover+partners.;Explore+collaborations.;Keep+stakeholder+information+connected." alt="Discover partners. Explore collaborations. Keep stakeholder information connected." width="680">
+<img src="docs/assets/readme/hero.svg" alt="CSTU Hub: Partner → MoU/MoA → Activity → Exchange → Feedback → Overview" width="100%">
 
 <p>
-  <img src="https://img.shields.io/badge/Project-Versioned-6366F1?style=for-the-badge" alt="Versioned project">
-  <img src="https://img.shields.io/badge/Course-CS361-F59E0B?style=for-the-badge" alt="CS361 Cloud-Based Software Architecting">
+  <a href="https://main.d1d0za87xu48iv.amplifyapp.com/"><img src="https://img.shields.io/badge/▶_Live_Demo-fcd34d?style=for-the-badge&amp;labelColor=1e1b4b" alt="Live demo"></a>
+  <a href="docs/evidence/README.md"><img src="https://img.shields.io/badge/Evidence_Index-818cf8?style=for-the-badge&amp;labelColor=1e1b4b" alt="Evidence index"></a>
+  <a href="docs/architecture/ADR-summary.md"><img src="https://img.shields.io/badge/ADR_V1–V7-a78bfa?style=for-the-badge&amp;labelColor=1e1b4b" alt="ADR summary"></a>
 </p>
 
 <p>
-  <a href="https://main.d1d0za87xu48iv.amplifyapp.com/"><img src="https://img.shields.io/badge/Open_Website-18181B?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Open website"></a>
-  <a href="#project-versions"><img src="https://img.shields.io/badge/Project_Versions-18181B?style=for-the-badge&amp;logo=readthedocs&amp;logoColor=white" alt="Project versions"></a>
-  <a href="https://github.com/Micosz/Cs361-Group1-Project7/issues"><img src="https://img.shields.io/badge/Project_Issues-18181B?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Project issues"></a>
+  <img src="https://img.shields.io/badge/AWS_Lambda-FF9900?style=flat-square&amp;logo=awslambda&amp;logoColor=white" alt="AWS Lambda">
+  <img src="https://img.shields.io/badge/DynamoDB-4053D6?style=flat-square&amp;logo=amazondynamodb&amp;logoColor=white" alt="DynamoDB">
+  <img src="https://img.shields.io/badge/Amplify-FF9900?style=flat-square&amp;logo=awsamplify&amp;logoColor=white" alt="Amplify">
+  <img src="https://img.shields.io/badge/CloudFormation-E7157B?style=flat-square&amp;logo=amazonaws&amp;logoColor=white" alt="CloudFormation">
+  <img src="https://img.shields.io/badge/Python_3.12-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/Node.js_24-339933?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 24">
+  <img src="https://img.shields.io/badge/Playwright-2EAD33?style=flat-square&amp;logo=playwright&amp;logoColor=white" alt="Playwright">
 </p>
 
-<p><a href="#overview">Overview</a> · <a href="#project-versions">Versions</a> · <a href="#architecture">Architecture</a> · <a href="#getting-started">Getting Started</a> · <a href="#documentation">Documentation</a> · <a href="#team">Team</a></p>
+<sub><a href="#-ทำอะไรได้">ทำอะไรได้</a> · <a href="#-architecture">Architecture</a> · <a href="#-v1--v7">V1 → V7</a> · <a href="#-เริ่มใช้งาน">เริ่มใช้งาน</a> · <a href="#-เอกสาร">เอกสาร</a> · <a href="#-ทีม">ทีม</a></sub>
 
 </div>
 
 ---
 
-## Overview
+**CSTU Hub** รวมข้อมูลคู่ความร่วมมือ ข้อตกลง MoU/MoA กิจกรรม โครงการแลกเปลี่ยน เอกสาร และ feedback ของหลักสูตร CS ธรรมศาสตร์ ที่เคยกระจายอยู่หลาย spreadsheet ให้อยู่ในระบบเดียว และเชื่อมกันจนออกเป็นรายงานผลลัพธ์รายข้อตกลงได้
 
-**CSTU Hub** เป็นระบบกลางสำหรับค้นหาและติดตามข้อมูลคู่ความร่วมมือ กิจกรรม ข้อตกลง และผู้มีส่วนได้ส่วนเสียของหลักสูตร โดยพัฒนาต่อเนื่องผ่านหลายเวอร์ชัน แต่ละเวอร์ชันมีขอบเขต เทคโนโลยี และหลักฐานของตัวเอง
+## ✨ ทำอะไรได้
 
-README นี้เป็นจุดเริ่มต้นของ repository ไม่ได้กำหนดว่าเวอร์ชันใดเป็นสถานะ production ปัจจุบัน รายละเอียดการออกแบบ ผลทดสอบ และการ deploy ให้ยึดเอกสารของเวอร์ชันและหลักฐาน ณ วันที่ระบุ
-
-## Project versions
-
-| เวอร์ชัน | ขอบเขตที่เอกสารบันทึกไว้ | เอกสารหลัก |
-| --- | --- | --- |
-| **V1 · Public Collaboration Profile** | หน้าเว็บข้อมูลสาธารณะ ใช้ข้อมูลแบบ static และ S3 Static Website Hosting | [Design](docs/design/v1-design.md) · [Hosting ADR](docs/architecture/v1/ADR-001-v1-hosting.md) · [Architecture diagram](docs/architecture/v1/v1-architecture-diagram.png) · [Evidence](docs/evidence/v1-evidence.md) |
-| **V2 · Collaboration Repository** | ค้นหาและกรองข้อมูลสาธารณะ; เอกสารออกแบบเลือก Amplify, API Gateway, Lambda และ DynamoDB | [Hosting ADR](docs/architecture/v2/ADR-001-v2-hosting.md) · [Architecture diagram](docs/architecture/v2/v2-architecture-diagram.png) · [Evidence](docs/evidence/v2-evidence.md) |
-| **V3 · Secure Collaboration Workspace** | เอกสารครอบคลุม identity/session, role และ scope permissions, ข้อมูลภายใน, เอกสารส่วนตัว และ workflow ความร่วมมือ; แยก design baseline ออกจากผลที่ตรวจแล้ว | [Design](docs/design/v3-design.md) · [Hosting ADR](docs/architecture/v3/ADR-001-v3-hosting.md) · [Architecture diagram](docs/architecture/v3/v3-architecture-diagram.png) · [API routes](docs/architecture/v3/v3-api-routes.md) · [Deployment guide](docs/deployment/v3-deployment.md) · [Evidence](docs/evidence/v3-evidence.md) |
-| **V4 · Scale & Availability** | ย้ายไป AWS Singapore, ภาพรวมความร่วมมือและ Stakeholder, Feedback Inbox, นำเข้า Feedback จาก Excel/CSV, Exchange Admissions | [Design](docs/design/v4-design.md) · [Deployment guide](docs/deployment/v4-deployment.md) |
-| **V5 · Infrastructure as Code & Auto Deploy** | CloudFormation 3 stacks (trial) และ GitHub Actions OIDC deploy Lambda ทั้ง 4 ตัว | [Design](docs/design/v5-design.md) · [Trial & results](docs/deployment/v5-trial.md) · [Auto deploy](docs/deployment/node-lambda-autodeploy.md) |
-| **V6 · Performance & Cost** | รวม API หน้า Welcome (6 → 2 คำขอ), detail on-demand, session dedup; วัดก่อน–หลังและค่า AWS ต่อ 1,000 ครั้ง | [Performance](docs/evidence/v6-performance-259.md) · [Cost](docs/evidence/v6-aws-cost-262.md) |
-| **V7 · Integrated System** | Partner → MoU/MoA → Activity / Exchange → Feedback → Overview รายข้อตกลง + CSV, ทดสอบตามบทบาทและกรณี API ล่ม | [Expected results](docs/evidence/v7-expected-results.md) · [Role & outage tests](docs/evidence/v7-agreement-outcomes.md) |
-
-## Architecture
-
-สถาปัตยกรรมเปลี่ยนไปตามโจทย์ของแต่ละเวอร์ชัน ตารางนี้ชี้ไปยังเอกสารที่บันทึกการออกแบบไว้ ไม่ได้ยืนยันว่า AWS resources ทุกชิ้นยังมีอยู่หรือกำลังให้บริการอยู่
-
-| เวอร์ชัน | ภาพรวมที่บันทึกไว้ |
+| ใคร | ทำอะไร |
 | --- | --- |
-| V1 | Browser → static website บน Amazon S3 → ไฟล์ข้อมูลสาธารณะ |
-| V2 | Browser → AWS Amplify → API Gateway → Lambda → DynamoDB; มี public JSON backup ตามเอกสารรุ่นนั้น |
-| V3 | เพิ่ม TU Auth + opaque session, RBAC/scope permissions และ S3 เอกสาร private |
-| V4–V7 (ปัจจุบัน) | Browser → CloudFront WAF → Amplify Hosting → (rewrite `/api/*`) API Gateway HTTP API → Lambda `CSTUHubAuth` (+ `tuAuthLogin`) → DynamoDB 6 ตาราง / S3 private ใน `ap-southeast-1`; โค้ด Lambda deploy อัตโนมัติจาก `main` |
+| 🌐 **คนทั่วไป** | ค้นหา Partner, กิจกรรม และกระดาน MoU/MoA (TH/EN) · ส่ง feedback แบบไม่ระบุตัวตน |
+| 🎓 **นักศึกษา** | สมัครรอบ Exchange · ติดตามสถานะ · ยืนยันสิทธิ์ |
+| 🧭 **ผู้ประสานงาน** | จัดการเฉพาะ Partner และงานที่ได้รับมอบหมาย |
+| 🏛️ **เจ้าหน้าที่ / ผู้บริหาร** | กระดานเสนอความร่วมมือ · เอกสาร private · นำเข้า feedback จาก Excel/CSV · ภาพรวมรายข้อตกลง + CSV |
 
-เริ่มจาก [ADR Summary V1–V7](docs/architecture/ADR-summary.md) และ [Evidence Index](docs/evidence/README.md) แล้วดู [สารบัญ Architecture](docs/architecture/README.md) เพื่อเทียบ ADR และ diagram รายรุ่น
+> บัญชีทดสอบของรายวิชาอยู่ที่หน้า [`/login.html`](https://main.d1d0za87xu48iv.amplifyapp.com/login.html) · ข้อมูลในระบบเป็นข้อมูลทดสอบ
 
-## Getting Started
+## 🏗 Architecture
 
-ต้องมี Python 3 สำหรับเปิด frontend แบบ static และ Node.js สำหรับตรวจไฟล์หน้า Login:
+<img src="docs/assets/readme/architecture-flow.svg" alt="Browser → CloudFront WAF → Amplify → API Gateway → Lambda CSTUHubAuth → DynamoDB / S3 private; GitHub Actions deploys Lambdas via OIDC" width="100%">
+
+- **Serverless ทั้งระบบ** ใน `ap-southeast-1` ไม่มี server เปิดทิ้งไว้
+- **Session ทึบฝั่ง server** (cookie `__Host-` HttpOnly, เก็บแค่ hash) + ตรวจ CSRF และสิทธิ์ตามบทบาท/ขอบเขตงานใน Lambda ทุกคำขอ
+- **เอกสาร** อยู่ใน S3 private เปิดผ่านลิงก์ชั่วคราว
+- **CI/CD** ทดสอบ → package → deploy Lambda 4 ตัวผ่าน GitHub OIDC ไม่มี access key
+
+ภาพเต็ม: [Overview](docs/architecture/CSTUHub-Architecture-Overview.drawio.png) · [Details + trust boundaries](docs/architecture/CSTUHub-Architecture-Details.drawio.png) · [ADR Summary](docs/architecture/ADR-summary.md)
+
+## 📈 ผลวัด V6 บนระบบจริง
+
+<div align="center">
+
+| คำขอ API หน้าแรก | p95 ผู้ใช้พร้อมกัน 3 คน | ค่า Backend / 1,000 ครั้ง |
+| :---: | :---: | :---: |
+| **6 → 2** | **4,615.9 → 1,000.6 ms**<br><sub>−78.3%</sub> | **≈ −61.6%**<br><sub>ประมาณจากผลวัด × ราคา AWS</sub> |
+
+<sub>วัดด้วย Chrome CDP บน AWS Singapore · <code>58a40f8</code> → <code>6d407dc</code> (28 พ.ย. 2569) · <a href="docs/evidence/v6-performance-259.md">performance</a> · <a href="docs/evidence/v6-aws-cost-262.md">cost</a></sub>
+
+</div>
+
+## 🧭 V1 → V7
+
+| | เวอร์ชัน | ใจความ |
+| :---: | --- | --- |
+| 1️⃣ | [Public Profile](docs/evidence/v1-evidence.md) | หน้าเว็บ static บน S3 |
+| 2️⃣ | [Collaboration Repository](docs/evidence/v2-evidence.md) | ค้นหา/กรอง · Amplify + API Gateway + Lambda + DynamoDB |
+| 3️⃣ | [Secure Workspace](docs/design/v3-design.md) | TU Auth + session · RBAC/scope · เอกสาร private |
+| 4️⃣ | [Stakeholder Insight](docs/design/v4-design.md) | ย้ายไป Singapore · Overview · Feedback import · Exchange Admissions |
+| 5️⃣ | [IaC & Auto Deploy](docs/deployment/v5-trial.md) | CloudFormation 3 stacks · GitHub Actions OIDC |
+| 6️⃣ | [Performance & Cost](docs/evidence/v6-performance-259.md) | รวม API หน้าแรก · โหลดรายละเอียดเมื่อเปิดการ์ด |
+| 7️⃣ | [Integrated System](docs/evidence/v7-agreement-outcomes.md) | Partner → ข้อตกลง → กิจกรรม/Exchange → Feedback → รายงานรายข้อตกลง |
+
+## 🚀 เริ่มใช้งาน
 
 ```bash
 git clone https://github.com/Micosz/Cs361-Group1-Project7.git
 cd Cs361-Group1-Project7
-npm run build
-python3 -m http.server 8000 --directory public
+npm run build                                   # สร้าง public/work.html
+python3 -m http.server 8000 --directory public  # เปิด http://localhost:8000
 ```
 
-ระบบที่ deploy: https://main.d1d0za87xu48iv.amplifyapp.com/ — บัญชีทดสอบของรายวิชาแสดงบนหน้า `/login.html` (`studenta`, `studentb`, `coordinatora`, `coordinatorb`, `staff`, `executive`, `employee`)
+> server นี้เปิดแค่หน้าเว็บ ไม่มี API หรือ login ในเครื่อง ลองระบบเต็มได้ที่ [Live Demo](https://main.d1d0za87xu48iv.amplifyapp.com/)
 
-เปิด [http://localhost:8000](http://localhost:8000) ใน browser; `npm run build` ตรวจว่าไฟล์หน้า Login ที่เผยแพร่มีอยู่ ส่วน static server ไม่ได้เปิด API, authentication หรือ AWS resources ในเครื่อง
+**ทดสอบ** (Node.js 24, Python 3.12 + `backend/lambda/CSTUHubAuth/requirements.txt`) รายละเอียดใน [tests/](tests/README.md)
 
-## Documentation
+```bash
+npm test          # frontend + backend + Lambda + deployment
+npm run test:e2e  # Playwright ตามบทบาท
+```
 
-- [Evidence Index (รหัส E00–E32 สำหรับ Final Report)](docs/evidence/README.md)
-- [ADR Summary V1–V7](docs/architecture/ADR-summary.md)
-- [คู่มือ Deployment V4 — Singapore](docs/deployment/v4-deployment.md)
+## 📚 เอกสาร
 
-- [เลือกเอกสารตามงานและเวอร์ชัน](docs/README.md)
-- [คู่มือข้อมูลและแหล่งข้อมูล](docs/data/data-guide.md)
-- [คู่มือ Deploy V3](docs/deployment/v3-deployment.md) — ขั้นตอนและสิ่งที่ต้องตรวจ; ยืนยันสถานะ build/deployment และ AWS environment จากระบบจริงแยกต่างหาก
-- [หลักฐาน V1](docs/evidence/v1-evidence.md) · [V2](docs/evidence/v2-evidence.md) · [V3](docs/evidence/v3-evidence.md)
+- 🗂️ [Evidence Index](docs/evidence/README.md): หลักฐานทั้งหมดที่ Final Report อ้างถึง
+- 🧱 [ADR Summary V1–V7](docs/architecture/ADR-summary.md) · [Architecture](docs/architecture/README.md)
+- 🚢 [Deploy V4 (Singapore)](docs/deployment/v4-deployment.md) · [V5 trial](docs/deployment/v5-trial.md) · [Lambda auto deploy](docs/deployment/node-lambda-autodeploy.md)
+- 🤖 [AI Usage Declaration](docs/ai-usage/ai-usage-declaration.md)
+- 📖 [เลือกเอกสารตามงาน](docs/README.md)
 
-## Team
+<details>
+<summary><b>📁 โครงสร้าง repo และกติกาการแก้ไฟล์</b></summary>
 
-**Group 1 · Thammasat University · CS361 Cloud-Based Software Architecting**
+<br>
 
-| Student ID | Team member |
+| Path | คืออะไร |
 | --- | --- |
-| 6709650235 | นายชนกานต์ คงรัชตภิญโญ |
-| 6709650623 | นายวุฒิกร บุญทวี |
-| 6709650656 | นายศุภวิชญ์ ไม้จัตุรัส |
-| 6709650698 | นายสุทธิพจน์ สุวรรณสุทธิ์ |
+| `public/` | ไฟล์ที่ Amplify เผยแพร่ตรงๆ ไม่มี bundler หรือ `dist/` |
+| `public/work.html` | **ไฟล์ที่ generate** จาก `index.html` + `partials/work-home.html` ด้วย `npm run build` ห้ามแก้ตรง |
+| `public/login.html` · `public/login/index.html` | ต้องแก้คู่กัน (ตัวหลังใช้ `<base href="../">`) |
+| `backend/lambda/` | `CSTUHubAuth` (Python) และ Lambda ฝั่ง Node |
+| `infra/` | CloudFormation `frontend` / `data` / `backend` |
+| `tests/` | unit, Lambda, deployment และ Playwright E2E |
+| `docs/` | design, architecture, deployment, evidence, ai-usage |
 
----
+</details>
 
+## 👥 ทีม
 
-## Frontend directory and deployment
+<div align="center">
 
-ไฟล์ที่เผยแพร่บนเว็บไซต์ทั้งหมดอยู่ใน `public/`: หน้า HTML, `assets/`, `resources/`,
-`login/` และ JSON สำรองใน `data/` เพิ่มหน้าเว็บหรือ assets ใหม่ในโฟลเดอร์นี้ได้โดยไม่ต้องเพิ่มรายการคัดลอกไฟล์
-URL บนเว็บเหมือนเดิม เช่น `/login/` และ `/assets/login.css` ไม่ต้องมี `/public/` ใน URL
+**Group 1 · CS361 Cloud-Based Software Architecting · Thammasat University**
 
-หน้า Login แก้ HTML ที่ `public/login.html` จุดเดียว ส่วน CSS/JS อยู่ที่ `public/assets/login.css` และ `public/assets/login.js`
-หน้า `/login/` ใช้ไฟล์ `public/login/index.html` ที่เก็บใน Git พร้อม `<base href="../">`
-เพื่อให้ assets และลิงก์กลับหน้าหลักทำงานเหมือน `/login.html`; ให้แก้ไฟล์นี้ควบคู่กับ `public/login.html`
-ส่วน `npm run build` ใช้ตรวจว่าไฟล์ route มีอยู่
+| | | | |
+| :---: | :---: | :---: | :---: |
+| <a href="https://github.com/Micosz"><img src="https://github.com/Micosz.png?size=120" width="72" alt="Micosz"></a> | <a href="https://github.com/wuttikornboontawee"><img src="https://github.com/wuttikornboontawee.png?size=120" width="72" alt="wuttikornboontawee"></a> | <a href="https://github.com/Supavit-49"><img src="https://github.com/Supavit-49.png?size=120" width="72" alt="Supavit-49"></a> | <a href="https://github.com/Suttipoch"><img src="https://github.com/Suttipoch.png?size=120" width="72" alt="Suttipoch"></a> |
+| **ชนกานต์ คงรัชตภิญโญ**<br><sub>6709650235</sub> | **วุฒิกร บุญทวี**<br><sub>6709650623</sub> | **ศุภวิชญ์ ไม้จัตุรัส**<br><sub>6709650656</sub> | **สุทธิพจน์ สุวรรณสุทธิ์**<br><sub>6709650698</sub> |
 
-Amplify เรียก `npm run build` ตาม `amplify.yml` และเผยแพร่ `public/` โดยตรง ไม่สร้าง `dist/`; คำสั่ง build สร้าง `public/work.html` จาก `public/index.html` + `public/partials/work-home.html` และตรวจไฟล์หน้า Login
-Public catalog data is loaded from AWS APIs. Legacy JSON snapshots and the migration script have been removed; API failures show a retry message instead of static data. Backend tests are in `tests/backend/CSTUHubAuth/`.
-
-## Tests
-
-All test suites are grouped under [tests/](tests/README.md). Run `npm test` after preparing the Python environment described there, or use `npm run test:frontend` / `npm run test:backend`. Known baseline failures are documented in the test guide.
+</div>

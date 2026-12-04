@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-labelledby="t d">
+  <title id="t">CSTU Hub</title>
+  <desc id="d">Partner, MoU/MoA, Activity, Exchange, Feedback and Overview connected in one cloud platform.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset=".55" stop-color="#1e1b4b"/>
+      <stop offset="1" stop-color="#3b0764"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" x2="1">
+      <stop offset="0" stop-color="#c7d2fe"/>
+      <stop offset=".5" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#fcd34d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#818cf8" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#818cf8" stop-opacity="0"/>
+    </radialGradient>
+    <path id="cloud" d="M25 60a25 25 0 0 1 4-49.6A35 35 0 0 1 96 18a22 22 0 0 1 4 42z"/>
+  </defs>
+  <style>
+    text{font-family:"Inter","Segoe UI",-apple-system,BlinkMacSystemFont,"Noto Sans Thai",sans-serif}
+    .drift1{animation:drift 26s linear infinite}
+    .drift2{animation:drift 38s linear infinite;animation-delay:-14s}
+    .drift3{animation:drift 31s linear infinite;animation-delay:-24s}
+    @keyframes drift{from{transform:translateX(-160px)}to{transform:translateX(1260px)}}
+    .glow{animation:pulse 6s ease-in-out infinite;transform-origin:600px 140px}
+    @keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}
+    .tag{animation:tag 12s infinite}
+    .tag.b{animation-delay:-8s}.tag.c{animation-delay:-4s}
+    @keyframes tag{0%,30%{opacity:1}33%,100%{opacity:0}}
+    .link{stroke-dasharray:6 8;animation:flow 1.6s linear infinite}
+    @keyframes flow{to{stroke-dashoffset:-28}}
+    .node rect{animation:hl 4.5s ease-in-out infinite}
+    @keyframes hl{0%,14%,100%{stroke-width:1;fill-opacity:1}6%{stroke-width:3.5;fill-opacity:.55}}
+    .n2 rect{animation-delay:.75s}.n3 rect{animation-delay:1.5s}.n4 rect{animation-delay:2.25s}.n5 rect{animation-delay:3s}.n6 rect{animation-delay:3.75s}
+    .dot{animation:run 4.5s linear infinite}
+    @keyframes run{0%{transform:translateX(0)}100%{transform:translateX(860px)}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important}.tag.b,.tag.c{opacity:0}}
+  </style>
+
+  <rect width="1200" height="400" rx="24" fill="url(#bg)"/>
+  <circle class="glow" cx="600" cy="140" r="230" fill="url(#glow)"/>
+
+  <g fill="#ffffff" opacity=".07">
+    <use href="#cloud" class="drift1" y="40"/>
+    <use href="#cloud" class="drift2" y="250"/>
+    <use href="#cloud" class="drift3" y="120"/>
+  </g>
+
+  <text x="600" y="70" text-anchor="middle" fill="#a5b4fc" font-size="15" letter-spacing="5" font-weight="600">CS361 · GROUP 1 · PROJECT 7</text>
+  <text x="600" y="148" text-anchor="middle" fill="url(#title)" font-size="76" font-weight="800" letter-spacing="-1">☁ CSTU Hub</text>
+  <text x="600" y="186" text-anchor="middle" fill="#e0e7ff" font-size="21" font-weight="500">Program Collaboration &amp; Stakeholder Management</text>
+
+  <g text-anchor="middle" font-size="18" fill="#fcd34d" font-weight="600">
+    <text class="tag a" x="600" y="226">Every partner, agreement and outcome — in one place.</text>
+    <text class="tag b" x="600" y="226">Serverless on AWS Singapore · Lambdas shipped via GitHub OIDC.</text>
+    <text class="tag c" x="600" y="226">Role-based access, checked on every request.</text>
+  </g>
+
+  <!-- V7 journey -->
+  <line class="link" x1="170" y1="318" x2="1030" y2="318" stroke="#818cf8" stroke-width="2.5" stroke-linecap="round"/>
+  <circle class="dot" cx="170" cy="318" r="6" fill="#fcd34d"/>
+
+  <g font-size="15" font-weight="600" text-anchor="middle">
+    <g class="node n1"><rect x="100" y="296" width="140" height="44" rx="22" fill="#1e1b4b" stroke="#818cf8"/><text x="170" y="323" fill="#e0e7ff">🤝 Partner</text></g>
+    <g class="node n2"><rect x="272" y="296" width="140" height="44" rx="22" fill="#1e1b4b" stroke="#818cf8"/><text x="342" y="323" fill="#e0e7ff">📜 MoU / MoA</text></g>
+    <g class="node n3"><rect x="444" y="296" width="140" height="44" rx="22" fill="#1e1b4b" stroke="#818cf8"/><text x="514" y="323" fill="#e0e7ff">🎯 Activity</text></g>
+    <g class="node n4"><rect x="616" y="296" width="140" height="44" rx="22" fill="#1e1b4b" stroke="#818cf8"/><text x="686" y="323" fill="#e0e7ff">✈️ Exchange</text></g>
+    <g class="node n5"><rect x="788" y="296" width="140" height="44" rx="22" fill="#1e1b4b" stroke="#818cf8"/><text x="858" y="323" fill="#e0e7ff">💬 Feedback</text></g>
+    <g class="node n6"><rect x="960" y="296" width="140" height="44" rx="22" fill="#3b2a05" stroke="#fcd34d"/><text x="1030" y="323" fill="#fde68a">📊 Overview</text></g>
+  </g>
+</svg>
