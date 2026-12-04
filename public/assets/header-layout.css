@@ -113,8 +113,9 @@
         border-radius: 50%; font-size: 0; display: grid; place-items: center;
     }
     body .navbar > .manual-trigger.manual-labelled-trigger::before { content: "?"; font-size: 15px; font-weight: 700; }
-    body .navbar > .public-language { grid-area: lang !important; justify-self: start; inline-size: auto; height: 32px; margin: 0 0 0 4px; padding: 2px; }
-    body .navbar > .public-language button { min-width: 0; min-height: 0; height: 28px; padding: 0 10px; font-size: 13px; }
+    body .navbar > .public-language { grid-area: lang !important; justify-self: start; inline-size: auto; height: auto; margin: 0 0 0 4px; padding: 2px; }
+    /* Keep the 44px touch target from public-language.css; only the text gets smaller. */
+    body .navbar > .public-language button { min-width: 44px; min-height: 44px; height: auto; padding: 0 8px; font-size: 13px; }
 
     body .navbar > #authNavButtons { display: contents; }
     body .navbar #authNavButtons > .account-summary {
@@ -129,6 +130,19 @@
     body .navbar #authNavButtons > :is(.work-logout-status, .student-logout-status):not(:empty) {
         position: absolute; top: 100%; right: 10px; margin: 6px 0;
     }
+}
+
+/* Narrow phones (≤370px): the 44px TH/EN switch leaves no room for the account name in row 3,
+   so it moves up beside the search box (already ~40px tall) and the name keeps the
+   space next to sign in / out. */
+@media (max-width: 370px) {
+    body .navbar:has(> .public-language:not([hidden])) {
+        grid-template-areas:
+            "logo logo logo logo logo"
+            "search search search search lang"
+            "tour guide acct acct auth" !important;
+    }
+    body .navbar > .public-language { justify-self: end; margin: 0; }
 }
 
 /* Opening sequence: every header control enters with the glass capsule
