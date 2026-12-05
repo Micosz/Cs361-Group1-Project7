@@ -222,15 +222,19 @@ test('student can use Help and Exchange, then log out directly from the Welcome 
   await expect(logout).toBeVisible();
   await expect(logout).not.toHaveAttribute('aria-haspopup', 'dialog');
   await expect(page.locator('.role-menu-trigger')).toHaveCount(0);
+  // Phone header has three rows (3b6b61c, d58287a): logo, then search, then the
+  // account name and role beside sign out.
   for (const width of [521, 483, 320]) {
     await page.setViewportSize({width,height:708});
     const [logoBox, accountBox, logoutBox, searchBox] = await Promise.all(
       [brand, account, logout, search].map(control => control.boundingBox()));
-    expect(logoBox.y + logoBox.height / 2).toBeGreaterThan(accountBox.y);
-    expect(logoBox.y + logoBox.height / 2).toBeLessThan(accountBox.y + accountBox.height);
+    expect(logoBox.y + logoBox.height).toBeLessThanOrEqual(searchBox.y);
+    expect(accountBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+    expect(logoutBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+    expect(logoutBox.y + logoutBox.height / 2).toBeGreaterThan(accountBox.y);
+    expect(logoutBox.y + logoutBox.height / 2).toBeLessThan(accountBox.y + accountBox.height);
     expect(accountBox.x + accountBox.width).toBeLessThan(logoutBox.x);
     expect(logoutBox.x + logoutBox.width).toBeLessThanOrEqual(width);
-    expect(logoutBox.y + logoutBox.height).toBeLessThanOrEqual(searchBox.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
   await page.locator('.navbar .manual-trigger').click();
