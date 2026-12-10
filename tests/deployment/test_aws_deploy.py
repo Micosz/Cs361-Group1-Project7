@@ -180,7 +180,7 @@ class FakeTools:
     def upload(self, url, path):
         self.done.append(('upload', url))
 
-    def smoke(self, origin, password, out):
+    def smoke(self, origin, password, out, tu_configured=False):
         self.done.append(('smoke', origin))
 
 
@@ -242,13 +242,23 @@ class DeployTests(unittest.TestCase):
         self.assertEqual(code, 0, text)
         self.assertIn('cstuhub-data: no changes', text)
 
-    def test_rerun_with_a_different_password_stops_before_changing_accounts(self):
+    def test_rerun_with_a_different_password_stops_before_any_stack_change(self):
         account = Account()
         run_deploy([], account, [PASSWORD, '', 'y'])
-        account.no_changes = True
+        before = len(account.calls)
         code, text, _ = run_deploy([], account, ['another-password-123', ''])
         self.assertNotEqual(code, 0)
         self.assertIn('same password', text)
+        self.assertFalse(any(c[1] == 'create-change-set' for c in account.calls[before:]))
+
+    def test_rerun_without_typing_a_tu_key_keeps_the_existing_one(self):
+        account = Account()
+        run_deploy([], account, [PASSWORD, 'tu-key-value', 'y'])
+        kept = account.secrets['cstuhub/tu']['VersionId']
+        code, text, _ = run_deploy([], account, [PASSWORD, ''] + ['y'] * 4)
+        self.assertEqual(code, 0, text)
+        backend = {p['ParameterKey']: p.get('ParameterValue') for p in account.pending['cstuhub-backend']}
+        self.assertEqual(backend['TuSecretVersion'], kept)
 
 
     def test_full_amplify_quota_stops_before_any_write_and_says_where_to_ask(self):
@@ -280,6 +290,16 @@ class SetTuKeyTests(unittest.TestCase):
 
 
 class CleanupTests(unittest.TestCase):
+    def test_failed_stack_deletion_stops_instead_of_waiting_forever(self):
+        account = Account(stacks=['test1-frontend'])
+        def delete(service, operation, *args, region):
+            if operation == 'delete-stack':
+                account.stacks[args[1]]['StackStatus'] = 'DELETE_FAILED'
+            return Account.__call__(account, service, operation, *args, region=region)
+        code, text, _ = run_deploy(['--prefix', 'test1', '--cleanup-test'], delete, ['test1'])
+        self.assertNotEqual(code, 0)
+        self.assertIn('DELETE_FAILED', text)
+
     def test_production_prefix_is_never_cleaned_up(self):
         account = Account()
         code, text, _ = run_deploy(['--cleanup-test'], account, [])

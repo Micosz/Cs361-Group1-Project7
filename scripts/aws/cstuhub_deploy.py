@@ -21,7 +21,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
 import uuid
 import zipfile
@@ -181,7 +181,15 @@ def apply_stack(aws, names, name, template, parameters, confirm_each, ask, out, 
         raise Stop(f'Change set for {name} failed: {described.get("StatusReason", "unknown reason")}')
     if confirm_each:
         out(f'  Changes to {name}:')
-        for change in described.get('Changes', []):
+        changes = list(described.get('Changes', []))
+        token = described.get('NextToken')
+        while token:
+            more = aws('cloudformation', 'describe-change-set', '--stack-name', name, '--change-set-name', change_set,
+                       '--next-token', token, region=names.region)
+            changes += more.get('Changes', [])
+            token = more.get('NextToken')
+        out(f'    {len(changes)} change(s)')
+        for change in changes:
             row = change['ResourceChange']
             out(f'    {row["Action"]} {row["LogicalResourceId"]} ({row["ResourceType"]})'
                 f' replacement={row.get("Replacement", "-")}')
@@ -235,15 +243,27 @@ def write_secret(aws, names, secret_id, value):
     return result['VersionId']
 
 
-def auth_secret(aws, names, password):
-    """Reuse the existing auth secret if the password matches; otherwise create it. Return its VersionId."""
+def check_password(aws, names, password):
+    """Before any change: an existing auth secret must match the password; return it (or None)."""
     existing = read_secret(aws, names, names.auth_secret)
     if existing:
-        entries = json.loads(json.loads(existing['SecretString'])['courseAccounts'])
-        staff = next(e for e in entries if e['username'] == 'staff')
+        try:
+            entries = json.loads(json.loads(existing['SecretString'])['courseAccounts'])
+            staff = next((e for e in entries if e['username'] == 'staff'), None)
+        except (KeyError, TypeError, ValueError):
+            staff = None
+        if staff is None:
+            raise Stop(f'Secret {names.auth_secret} exists but has no course account "staff". '
+                       'Use another --prefix, or delete that secret first.')
         if password_digest(password, staff['salt']) != staff['passwordHash']:
             raise Stop('This deployment already has course test accounts with a different password. '
-                       'Enter the same password as last time.')
+                       'Enter the same password as last time. Nothing was changed.')
+    return existing
+
+
+def auth_secret(aws, names, password, existing):
+    """Reuse the checked existing auth secret, or create it. Return its VersionId."""
+    if existing:
         return existing['VersionId']
     accounts = []
     for username, _ in ACCOUNTS:
@@ -300,10 +320,10 @@ class Tools:
     """Local work that is not an AWS call: git, packaging, build and HTTPS. Replaced by a fake in tests."""
 
     def commit(self):
-        dirty = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain', '--', 'backend', 'public',
+        dirty = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain', '--', 'backend', 'public', 'scripts',
                                 'package.json', 'package-lock.json', 'infra'], capture_output=True, text=True)
         if dirty.returncode or dirty.stdout.strip():
-            raise Stop('Commit or stash local changes under backend/, public/ or infra/account/ first; '
+            raise Stop('Commit or stash local changes under backend/, public/, scripts/ or infra/ first; '
                        'the deploy uses the committed HEAD.')
         return subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip()
 
@@ -324,8 +344,8 @@ class Tools:
         with build_opener(_NoRedirect()).open(request, timeout=120):
             pass
 
-    def smoke(self, origin, password, out):
-        smoke(origin, password, out)
+    def smoke(self, origin, password, out, tu_configured=False):
+        smoke(origin, password, out, tu_configured)
 
     @staticmethod
     def _run(command, label):
@@ -373,7 +393,7 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def smoke(origin, password, out):
+def smoke(origin, password, out, tu_configured=False):
     """Check the live site end to end with the course test accounts. Raises Stop on the first failure."""
 
     def client():
@@ -387,9 +407,14 @@ def smoke(origin, password, out):
                               headers=headers)
             try:
                 with opener.open(request, timeout=30) as response:
-                    return response.status, response.headers, json.load(response)
+                    try:
+                        return response.status, response.headers, json.load(response)
+                    except ValueError:  # e.g. the HTML shell before the /api rewrite is live
+                        return response.status, response.headers, None
             except HTTPError as error:
                 return error.code, error.headers, None
+            except (URLError, OSError):  # a new Amplify domain may not resolve yet
+                return 0, {}, None
         return call
 
     def check(condition, message):
@@ -398,17 +423,17 @@ def smoke(origin, password, out):
 
     for attempt in range(12):  # a fresh Amplify domain can take a minute to answer
         status, _, catalog = client()('/api/public/records')
-        if status == 200:
+        if status == 200 and catalog is not None:
             break
         sleep(10)
-    check(status == 200, f'/api/public/records returned HTTP {status}')
+    check(status == 200 and catalog is not None, f'/api/public/records returned HTTP {status} or no JSON')
     status, _, partners = client()('/fetchPartnersData')
     check(status == 200 and isinstance(partners, list), '/fetchPartnersData did not return a list')
 
     def sign_in(username):
         call = client()
         status, headers, anonymous = call('/api/auth/session')
-        check(status == 200, f'/api/auth/session returned HTTP {status}')
+        check(status == 200 and anonymous, f'/api/auth/session returned HTTP {status}')
         check('no-store' in (headers.get('Cache-Control') or ''), '/api/auth/session is missing Cache-Control: no-store')
         status, _, body = call('/api/auth/login', {'username': username, 'password': password}, anonymous['csrfToken'])
         check(status == 200 and (body or {}).get('user'), f'{username} could not sign in (HTTP {status})')
@@ -416,9 +441,18 @@ def smoke(origin, password, out):
 
     def sign_out(call):
         _, _, current = call('/api/auth/session')
+        check(current and current.get('csrfToken'), 'no session to sign out of')
         call('/api/auth/logout', {}, current['csrfToken'])
         _, _, after = call('/api/auth/session')
-        check(after.get('user') is None, 'sign out left a session')
+        check(after is not None and after.get('user') is None, 'sign out left a session')
+
+    if not tu_configured:
+        # A non-course username goes to TU; without a key the backend must refuse it, not hang or let it in.
+        call = client()
+        _, _, anonymous = call('/api/auth/session')
+        status, _, body = call('/api/auth/login', {'username': 'tu.smoke.check', 'password': 'not-a-real-one'},
+                               (anonymous or {}).get('csrfToken'))
+        check(status >= 400 and not (body or {}).get('user'), f'TU sign-in without a key returned HTTP {status}')
 
     student = sign_in('studenta')
     sign_out(student)
@@ -466,7 +500,8 @@ def deploy(aws, names, args, ask, out, tools):
                    'Run without --yes to review each change.')
     check_ready(aws, names, existing)
     password = ask_password(ask)
-    tu_key = ask('TU API key (hidden, Enter to skip and use course test accounts only): ', secret=True).strip()
+    tu_key = ask('TU API key (hidden, Enter to keep the current one or skip): ', secret=True).strip()
+    existing_auth = check_password(aws, names, password)
     show_plan(plan(names), names, out)
     if existing:
         out('This account already has this deployment: each stack change will be shown and confirmed.')
@@ -479,8 +514,11 @@ def deploy(aws, names, args, ask, out, tools):
     commit = tools.commit()
     frontend = run(names.frontend, 'infra/account/frontend.yaml', dict(Prefix=names.prefix, ConnectBackend='false'))
     run(names.data, 'infra/account/data.yaml', dict(Prefix=names.prefix, DocumentOrigin=frontend['Origin']))
-    auth_version = auth_secret(aws, names, password)
-    tu_version = write_secret(aws, names, names.tu_secret, json.dumps({'appKey': tu_key})) if tu_key else ''
+    auth_version = auth_secret(aws, names, password, existing_auth)
+    if tu_key:
+        tu_version = write_secret(aws, names, names.tu_secret, json.dumps({'appKey': tu_key}))
+    else:  # keep a key set earlier (e.g. with --set-tu-key) instead of switching TU off
+        tu_version = (read_secret(aws, names, names.tu_secret) or {}).get('VersionId', '')
     seed_accounts(aws, names, out)
     versions = {}
     with tempfile.TemporaryDirectory(prefix='cstuhub-lambda-') as directory:
@@ -497,14 +535,14 @@ def deploy(aws, names, args, ask, out, tools):
         StudentScopeId=STUDENT_SCOPE))
     frontend = run(names.frontend, 'infra/account/frontend.yaml', dict(Prefix=names.prefix, ConnectBackend='true'))
     publish_site(aws, names, tools, frontend['AppId'], out)
-    tools.smoke(frontend['Origin'], password, out)
+    tools.smoke(frontend['Origin'], password, out, bool(tu_version))
     out('')
     out('Done.')
     out(f'  Website: {frontend["Origin"]}')
     out(f'  API:     {backend["ApiEndpoint"]}')
     out('  Sign in with studenta, studentb, coordinatora, coordinatorb, staff, executive or employee '
         'and the password you entered.')
-    out('  Still manual: ' + ('' if tu_key else 'add the TU key later with --set-tu-key; ')
+    out('  Still manual: ' + ('' if tu_version else 'add the TU key later with --set-tu-key; ')
         + 'update the Live Demo link in README.md.')
     return 0
 
@@ -553,7 +591,13 @@ def cleanup_test(aws, names, args, ask, out):
     for name in (names.frontend, names.backend, names.data):  # frontend imports backend; backend imports data
         if stack(aws, names, name):
             aws('cloudformation', 'delete-stack', '--stack-name', name, region=names.region)
-            while stack(aws, names, name):
+            while True:
+                found = stack(aws, names, name)
+                if not found:
+                    break
+                if found['StackStatus'] == 'DELETE_FAILED':
+                    raise Stop(f'Deleting {name} failed (DELETE_FAILED). See CloudFormation > {name} > Events, '
+                               'fix the cause, then run --cleanup-test again.')
                 sleep(10)
             out(f'  deleted stack {name}')
     for table in RETAINED_TABLES:
