@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Deploy CSTU Hub into the signed-in AWS account. See: scripts/aws/deploy --help
+set -euo pipefail
+exec python3 "$(dirname "$0")/cstuhub_deploy.py" "$@"
