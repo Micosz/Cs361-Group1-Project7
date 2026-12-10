@@ -1,0 +1,86 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: CSTUHub Amplify Hosting (branch main) and the Lambda artifact bucket
+
+Parameters:
+  Prefix:
+    Type: String
+    Default: cstuhub
+    AllowedPattern: '[a-z][a-z0-9-]{1,15}[a-z0-9]'
+    ConstraintDescription: 3 to 17 lowercase letters, digits or hyphens. cstuhub gives the production names.
+  ConnectBackend:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Set true after creating the backend stack with the same prefix.
+
+Conditions:
+  HasBackend: !Equals [!Ref ConnectBackend, 'true']
+
+Resources:
+  ArtifactBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub '${Prefix}-artifacts-${AWS::AccountId}-${AWS::Region}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  HostingApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub '${Prefix}-hosting'
+      Platform: WEB
+      # API rules must come before the catch-all that returns the HTML shell.
+      CustomRules: !If
+        - HasBackend
+        - - Source: '/api/<*>'
+            Status: '200'
+            Target: !Sub
+              - '${Api}/api/<*>'
+              - Api:
+                  Fn::ImportValue: !Sub '${Prefix}-backend-ApiEndpoint'
+          - Source: /fetchPartnersData
+            Status: '200'
+            Target: !Sub
+              - '${Api}/fetchPartnersData'
+              - Api:
+                  Fn::ImportValue: !Sub '${Prefix}-backend-ApiEndpoint'
+          - Source: '/<*>'
+            Status: '404'
+            Target: /index.html
+        - []
+      CustomHeaders: |
+        customHeaders:
+          - pattern: '/api/**'
+            headers:
+              - key: Cache-Control
+                value: 'private, no-store'
+
+  MainBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt HostingApp.AppId
+      BranchName: main
+      Stage: PRODUCTION
+      EnableAutoBuild: false
+
+Outputs:
+  AppId:
+    Value: !GetAtt HostingApp.AppId
+  Origin:
+    Value: !Sub 'https://main.${HostingApp.DefaultDomain}'
+  ArtifactBucket:
+    Value: !Ref ArtifactBucket
