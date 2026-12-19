@@ -59,8 +59,10 @@
         REQUEST_TIMEOUT:'อัปโหลดหรือเชื่อมต่อหมดเวลา กรุณาลองใหม่อีกครั้ง'};
     const message = error => {
         if (!error) return 'กรุณาลองใหม่';
-        if (error.code === 'REQUEST_TIMEOUT' || error.name === 'AbortError' || error.name === 'TimeoutError')
+        if (error.code === 'REQUEST_TIMEOUT' || error.name === 'TimeoutError')
             return messages.REQUEST_TIMEOUT;
+        if (error.name === 'AbortError')
+            return 'ยกเลิกคำขอแล้ว';
         if (error.status === 413) return messages.FILE_TOO_LARGE;
         if (error.status === 403 && error.contentType && error.contentType !== 'application/json')
             return 'คำขอถูกระบบความปลอดภัยปฏิเสธ (HTTP 403) กรุณาตรวจสอบขนาดหรือชนิดไฟล์แล้วลองใหม่';
