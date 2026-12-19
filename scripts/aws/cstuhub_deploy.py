@@ -33,6 +33,7 @@ DEFAULT_REGION = 'ap-southeast-1'
 WAF_REGION = 'us-east-1'  # AWS requires CLOUDFRONT-scoped WAF Web ACLs in us-east-1
 PREFIX_PATTERN = r'[a-z][a-z0-9-]{1,15}[a-z0-9]'  # 3-17: bucket names stay within 63 characters
 EMAIL_PATTERN = r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+REPO_PATTERN = r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
 STUDENT_SCOPE = 'cs-program'
 FUNCTIONS = ('CSTUHubAuth', 'tuAuthLogin', 'fetchPartnersData', 'getPublicPartners')
 TABLES = ('Users', 'IdentityLinks', 'Sessions', 'LoginRate', 'Partner', 'Business')
@@ -56,6 +57,20 @@ class AwsError(Exception):
 
 class Stop(Exception):
     """Stop with a message that tells the user what to do next."""
+
+
+def parse_github_repo(remote_url):
+    """Extract owner/repo from a GitHub HTTPS or SSH git remote URL, or return None."""
+    if not remote_url:
+        return None
+    text = remote_url.strip()
+    match = re.fullmatch(r'(?:https://github\.com/|git@github\.com:)([^/\s]+/[^/\s]+?)(?:\.git)?/?', text)
+    if not match:
+        return None
+    repo = match[1]
+    if '..' in repo or not re.fullmatch(REPO_PATTERN, repo):
+        return None
+    return repo
 
 
 def cli(service, operation, *args, region):
@@ -92,13 +107,14 @@ class Names:
     def __init__(self, prefix, account='<account>', region=DEFAULT_REGION):
         self.prefix, self.account, self.region = prefix, account, region
         self.production = prefix == DEFAULT_PREFIX
-        self.frontend, self.data, self.backend, self.waf = (
-            f'{prefix}-{part}' for part in ('frontend', 'data', 'backend', 'waf'))
-        self.stacks = (self.frontend, self.data, self.backend)
+        self.bootstrap, self.frontend, self.data, self.backend, self.waf = (
+            f'{prefix}-{part}' for part in ('bootstrap', 'frontend', 'data', 'backend', 'waf'))
+        self.stacks = (self.bootstrap, self.frontend, self.data, self.backend)
         self.auth_secret, self.tu_secret = f'{prefix}/auth', f'{prefix}/tu'
         self.artifacts = f'{prefix}-artifacts-{account}-{region}'
         self.documents = f'{prefix}-private-documents-{account}-{region}'
         self.documents_backup = f'{prefix}-documents-backup-{account}-{region}'
+        self.deploy_role = 'CSTUHubGitHubAuthDeployRole' if self.production else f'{prefix}-GitHubAuthDeployRole'
         self.web_acl = 'CSTUHub-Singapore-Firewall' if self.production else f'{prefix}-Firewall'
         self.alerts_topic = 'CSTUHub-System-Alerts' if self.production else f'{prefix}-System-Alerts'
         self.dashboard = 'CSTUHub-System-Monitoring-Singapore' if self.production else f'{prefix}-System-Monitoring'
@@ -111,9 +127,12 @@ class Names:
         return name if self.production else f'{self.prefix}-{name}'
 
 
-def plan(names, commit='<HEAD>', waf=False):
+def plan(names, commit='<HEAD>', waf=False, repo=None, has_github_token=False):
     """Ordered steps of a deploy. Pure: used by --dry-run and printed before confirmation."""
+    repo_label = repo or '<owner/repo>'
+    site_mode = f'Amplify GitHub build ({repo_label} main)' if has_github_token else 'npm run build -> Amplify ZIP deploy'
     steps = [
+        ('stack', names.bootstrap, f'GitHub OIDC provider + deploy role {names.deploy_role} for {repo_label} (main)'),
         ('stack', names.frontend, 'Amplify app + Lambda artifact bucket ' + names.artifacts),
         ('stack', names.data, 'DynamoDB (PITR + deletion protection) '
          + ', '.join(names.table(t) for t in TABLES)
@@ -132,8 +151,9 @@ def plan(names, commit='<HEAD>', waf=False):
             ('waf', names.frontend, f'associate {names.web_acl} with Amplify app'),
         ]
     steps += [
-        ('website', names.frontend, 'npm run build -> Amplify ZIP deploy'),
+        ('website', names.frontend, site_mode),
         ('smoke', names.frontend, 'catalog, login/session/logout, 403 / 200 on Overview'),
+        ('github', repo_label, 'ask before switching GitHub Actions auto-deploy variables'),
     ]
     return steps
 
@@ -184,11 +204,12 @@ def apply_stack(aws, names, name, template, parameters, confirm_each, ask, out, 
                    'Delete it in CloudFormation, then run the same command again.')
     change_set = f'deploy-{int(time.time())}'
     body = ['--use-previous-template'] if previous_template else ['--template-body', f'file://{ROOT / template}']
-    aws('cloudformation', 'create-change-set', '--stack-name', name, '--change-set-name', change_set,
+    encoded_params = json.dumps([dict(ParameterKey=k, **({'UsePreviousValue': True} if v is None else
+                                                         {'ParameterValue': v})) for k, v in parameters.items()])
+    with_secret_file(encoded_params, lambda ref: aws(
+        'cloudformation', 'create-change-set', '--stack-name', name, '--change-set-name', change_set,
         '--change-set-type', 'UPDATE' if current else 'CREATE', *body,
-        '--parameters', json.dumps([dict(ParameterKey=k, **({'UsePreviousValue': True} if v is None else
-                                                             {'ParameterValue': v})) for k, v in parameters.items()]),
-        '--capabilities', 'CAPABILITY_IAM', region=target_region)
+        '--parameters', ref, '--capabilities', 'CAPABILITY_NAMED_IAM', region=target_region))
     while True:
         described = aws('cloudformation', 'describe-change-set', '--stack-name', name,
                         '--change-set-name', change_set, region=target_region)
@@ -224,6 +245,12 @@ def apply_stack(aws, names, name, template, parameters, confirm_each, ask, out, 
         region=target_region)
     out(f'  {name}: applying ...')
     return outputs(wait_stack(aws, names, name, region=target_region))
+
+
+def has_github_oidc_provider(aws, names):
+    """Return True if the account already has the GitHub Actions OIDC identity provider."""
+    providers = aws('iam', 'list-open-id-connect-providers', region=names.region).get('OpenIDConnectProviderList', [])
+    return any(p.get('Arn', '').endswith(':oidc-provider/token.actions.githubusercontent.com') for p in providers)
 
 
 def associate_waf(aws, web_acl_arn, app_arn, out):
@@ -351,10 +378,10 @@ def seed_accounts(aws, names, out):
     out(f'  course test accounts: {added} added, {len(ACCOUNTS) - added} already present')
 
 
-# ---------------------------------------------------------------- Lambda artifacts and website
+# ---------------------------------------------------------------- Lambda artifacts, GitHub API and website
 
 class Tools:
-    """Local work that is not an AWS call: git, packaging, build and HTTPS. Replaced by a fake in tests."""
+    """Local work that is not an AWS call: git, GitHub API, packaging, build and HTTPS. Replaced by a fake in tests."""
 
     def commit(self):
         dirty = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain', '--', 'backend', 'public', 'scripts',
@@ -363,6 +390,13 @@ class Tools:
             raise Stop('Commit or stash local changes under backend/, public/, scripts/ or infra/ first; '
                        'the deploy uses the committed HEAD.')
         return subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip()
+
+    def repo(self):
+        result = subprocess.run(['git', '-C', str(ROOT), 'remote', 'get-url', 'origin'],
+                                capture_output=True, text=True)
+        if result.returncode:
+            return None
+        return parse_github_repo(result.stdout)
 
     def package(self, function, output):
         script = 'package-auth-lambda.py' if function == 'CSTUHubAuth' else 'package-node-lambda.py'
@@ -380,6 +414,30 @@ class Tools:
         request = Request(url, data=Path(path).read_bytes(), method='PUT')
         with build_opener(_NoRedirect()).open(request, timeout=120):
             pass
+
+    def set_github_variable(self, repo, token, name, value):
+        """Create or update one GitHub Actions repository variable using the GitHub REST API (no gh CLI)."""
+        headers = {
+            'Authorization': f'Bearer {token}',
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            'Content-Type': 'application/json',
+            'User-Agent': 'cstuhub-deploy',
+        }
+        payload = json.dumps({'name': name, 'value': value}).encode()
+        base = f'https://api.github.com/repos/{repo}/actions/variables'
+        opener = build_opener(_NoRedirect())
+        try:
+            with opener.open(Request(f'{base}/{name}', data=payload, headers=headers, method='PATCH'), timeout=30):
+                return
+        except HTTPError as error:
+            if error.code != 404:
+                raise RuntimeError(f'GitHub API HTTP {error.code}') from None
+        try:
+            with opener.open(Request(base, data=payload, headers=headers, method='POST'), timeout=30):
+                return
+        except HTTPError as error:
+            raise RuntimeError(f'GitHub API HTTP {error.code}') from None
 
     def smoke(self, origin, password, out, tu_configured=False):
         smoke(origin, password, out, tu_configured)
@@ -403,24 +461,58 @@ def upload_artifact(aws, names, key, path):
                '--server-side-encryption', 'AES256', region=names.region)['VersionId']
 
 
-def publish_site(aws, names, tools, app_id, out):
-    with tempfile.TemporaryDirectory(prefix='cstuhub-site-') as directory:
-        archive = Path(directory) / 'site.zip'
-        tools.build_site(archive)
-        job = aws('amplify', 'create-deployment', '--app-id', app_id, '--branch-name', 'main', region=names.region)
-        tools.upload(job['zipUploadUrl'], archive)
-    aws('amplify', 'start-deployment', '--app-id', app_id, '--branch-name', 'main', '--job-id', job['jobId'],
-        region=names.region)
+def publish_site(aws, names, tools, app_id, out, github_connected=False):
+    if github_connected:
+        job_id = aws('amplify', 'start-job', '--app-id', app_id, '--branch-name', 'main', '--job-type', 'RELEASE',
+                     region=names.region)['jobSummary']['jobId']
+    else:
+        with tempfile.TemporaryDirectory(prefix='cstuhub-site-') as directory:
+            archive = Path(directory) / 'site.zip'
+            tools.build_site(archive)
+            job = aws('amplify', 'create-deployment', '--app-id', app_id, '--branch-name', 'main', region=names.region)
+            tools.upload(job['zipUploadUrl'], archive)
+        job_id = job['jobId']
+        aws('amplify', 'start-deployment', '--app-id', app_id, '--branch-name', 'main', '--job-id', job_id,
+            region=names.region)
     for _ in range(120):
-        status = aws('amplify', 'get-job', '--app-id', app_id, '--branch-name', 'main', '--job-id', job['jobId'],
+        status = aws('amplify', 'get-job', '--app-id', app_id, '--branch-name', 'main', '--job-id', job_id,
                      region=names.region)['job']['summary']['status']
         if status == 'SUCCEED':
-            out('  website: deployed')
+            out('  website: deployed' + (' (from GitHub main)' if github_connected else ' (ZIP)'))
             return
         if status in ('FAILED', 'CANCELLED'):
-            raise Stop(f'Amplify deployment {job["jobId"]} {status}. See Amplify > Deployments.')
+            raise Stop(f'Amplify deployment {job_id} {status}. See Amplify > Deployments.')
         sleep(5)
     raise Stop('Amplify deployment is still running after 10 minutes; check Amplify > Deployments.')
+
+
+def switch_github_variables(tools, repo, github_token, names, deploy_role_name, ask, out):
+    """Ask before switching GitHub Actions repository variables; print manual instructions on failure."""
+    variables = {
+        'AWS_DEPLOY_ACCOUNT_ID': names.account,
+        'AWS_DEPLOY_ROLE_NAME': deploy_role_name,
+        'AWS_REGION': names.region,
+    }
+    if not repo:
+        return False
+    answer = ask(f'Switch GitHub Actions auto-deploy on {repo} to account {names.account} ({names.region})? [y/N] ')
+    if answer.strip().lower() != 'y':
+        out('  GitHub auto-deploy: unchanged (this AWS account is ready to test on its own).')
+        return False
+    if github_token:
+        try:
+            for key, value in variables.items():
+                tools.set_github_variable(repo, github_token, key, value)
+            out(f'  GitHub auto-deploy: switched {repo} variables to account {names.account} ({names.region}).')
+            return True
+        except Exception as error:
+            out(f'  Could not update GitHub variables automatically ({error}). Set them manually:')
+    else:
+        out('  No GitHub token was provided. Set these repository variables manually:')
+    out(f'  GitHub > {repo} > Settings > Secrets and variables > Actions > Variables:')
+    for key, value in variables.items():
+        out(f'    {key} = {value}')
+    return False
 
 
 # ---------------------------------------------------------------- smoke test (real HTTPS)
@@ -542,8 +634,22 @@ def ask_alert_email(ask, has_existing):
     return email
 
 
+def ask_github_token(ask, repo, out, has_existing=False):
+    if not repo:
+        return ''
+    if has_existing:
+        return ask(f'GitHub token for {repo} (hidden, Enter to keep current GitHub link): ', secret=True).strip()
+    out(f'GitHub integration ({repo}) — optional Fine-grained personal access token:')
+    out('  1. GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token')
+    out(f'  2. Repository access: Only select repositories -> {repo}')
+    out('  3. Repository permissions: Contents (Read), Administration (Read and write, for Amplify), '
+        'Variables (Read and write, for Actions)')
+    return ask(f'GitHub token for {repo} (hidden, Enter to skip GitHub link and use ZIP): ', secret=True).strip()
+
+
 def deploy(aws, names, args, ask, out, tools):
     existing_backend = None
+    existing_frontend = None
     existing = []
     for name in names.stacks:
         found = stack(aws, names, name)
@@ -551,19 +657,37 @@ def deploy(aws, names, args, ask, out, tools):
             existing.append(name)
             if name == names.backend:
                 existing_backend = found
+            if name == names.frontend:
+                existing_frontend = found
     if args.waf and stack(aws, names, names.waf, region=WAF_REGION):
         existing.append(f'{names.waf} ({WAF_REGION})')
     if existing and args.yes:
         raise Stop(f'{", ".join(existing)} already exist in this account, so --yes is refused. '
                    'Run without --yes to review each change.')
     check_ready(aws, names, existing)
+    repo = tools.repo()
     has_existing_email = any(p.get('ParameterKey') == 'AlertEmail' and p.get('ParameterValue')
                              for p in (existing_backend or {}).get('Parameters', []))
+    existing_github_repo = next(
+        (p.get('ParameterValue', '') for p in (existing_frontend or {}).get('Parameters', [])
+         if p.get('ParameterKey') == 'GitHubRepo' and p.get('ParameterValue')),
+        '',
+    )
     password = ask_password(ask)
     alert_email = ask_alert_email(ask, has_existing_email)
+    github_token = ask_github_token(ask, repo, out, has_existing=bool(existing_github_repo))
     tu_key = ask('TU API key (hidden, Enter to keep the current one or skip): ', secret=True).strip()
     existing_auth = check_password(aws, names, password)
-    show_plan(plan(names, waf=args.waf), names, out)
+    if github_token and repo:
+        frontend_gh = dict(GitHubRepo=repo, GitHubToken=github_token)
+        github_connected = True
+    elif existing_github_repo:
+        frontend_gh = dict(GitHubRepo=None, GitHubToken=None)
+        github_connected = True
+    else:
+        frontend_gh = dict(GitHubRepo='', GitHubToken='')
+        github_connected = False
+    show_plan(plan(names, waf=args.waf, repo=repo, has_github_token=github_connected), names, out)
     if existing:
         out('This account already has this deployment: each stack change will be shown and confirmed.')
     elif not args.yes and ask('Create everything above? [y/N] ').strip().lower() != 'y':
@@ -573,7 +697,14 @@ def deploy(aws, names, args, ask, out, tools):
         aws, names, name, template, parameters, confirm_each, ask, out, region=region)
 
     commit = tools.commit()
-    frontend = run(names.frontend, 'infra/account/frontend.yaml', dict(Prefix=names.prefix, ConnectBackend='false'))
+    deploy_role_name = names.deploy_role
+    if repo:
+        oidc_exists = has_github_oidc_provider(aws, names)
+        bootstrap = run(names.bootstrap, 'infra/account/bootstrap.yaml', dict(
+            Prefix=names.prefix, GitHubRepo=repo, CreateOidcProvider='false' if oidc_exists else 'true'))
+        deploy_role_name = bootstrap.get('DeployRoleName', names.deploy_role)
+    frontend = run(names.frontend, 'infra/account/frontend.yaml',
+                   dict(Prefix=names.prefix, ConnectBackend='false', **frontend_gh))
     run(names.data, 'infra/account/data.yaml', dict(Prefix=names.prefix, DocumentOrigin=frontend['Origin']))
     auth_version = auth_secret(aws, names, password, existing_auth)
     if tu_key:
@@ -594,12 +725,14 @@ def deploy(aws, names, args, ask, out, tools):
         FetchZipVersion=versions['fetchPartnersData'], PublicZipVersion=versions['getPublicPartners'],
         AuthSecretVersion=auth_version, TuSecretVersion=tu_version, CourseTestEnabled='true',
         StudentScopeId=STUDENT_SCOPE, AlertEmail=alert_email))
-    frontend = run(names.frontend, 'infra/account/frontend.yaml', dict(Prefix=names.prefix, ConnectBackend='true'))
+    frontend = run(names.frontend, 'infra/account/frontend.yaml',
+                   dict(Prefix=names.prefix, ConnectBackend='true', **frontend_gh))
     if args.waf:
         waf = run(names.waf, 'infra/account/waf.yaml', dict(Prefix=names.prefix), region=WAF_REGION)
         associate_waf(aws, waf['WebAclArn'], frontend['AppArn'], out)
-    publish_site(aws, names, tools, frontend['AppId'], out)
+    publish_site(aws, names, tools, frontend['AppId'], out, github_connected=github_connected)
     tools.smoke(frontend['Origin'], password, out, bool(tu_version))
+    switched = switch_github_variables(tools, repo, github_token, names, deploy_role_name, ask, out)
     out('')
     out('Done.')
     out(f'  Website: {frontend["Origin"]}')
@@ -611,6 +744,8 @@ def deploy(aws, names, args, ask, out, tools):
     manual = ['confirm the SNS subscription email sent to your alert address so alarm notifications arrive']
     if not tu_version:
         manual.append('add the TU key later with --set-tu-key')
+    if repo and not switched:
+        manual.append(f'switch GitHub Actions variables on {repo} when ready to cut over auto-deploy')
     manual.append('update the Live Demo link in README.md')
     out('  Still manual: ' + '; '.join(manual) + '.')
     return 0
@@ -671,12 +806,13 @@ def cleanup_test(aws, names, args, ask, out):
         f'{names.artifacts}, secrets {names.auth_secret} and {names.tu_secret}.')
     if ask(f'Type the prefix "{names.prefix}" to confirm: ').strip() != names.prefix:
         raise Stop('Prefix did not match. Nothing was deleted.')
-    # Delete frontend first (releases Amplify WAF association), then WAF (us-east-1), backend, then unlock + data.
+    # Delete frontend first (releases Amplify WAF association), then WAF (us-east-1), backend, unlock + data, bootstrap.
     targets = [
         (names.frontend, names.region),
         (names.waf, WAF_REGION),
         (names.backend, names.region),
         (names.data, names.region),
+        (names.bootstrap, names.region),
     ]
     for name, target_region in targets:
         if name == names.data:
@@ -692,9 +828,6 @@ def cleanup_test(aws, names, args, ask, out):
                                f'See CloudFormation > {name} > Events, fix the cause, then run --cleanup-test again.')
                 sleep(10)
             out(f'  deleted stack {name}')
-        elif name == names.data:
-            # Even if the data stack was already deleted earlier, make sure retained tables can be deleted below.
-            pass
     for table in RETAINED_TABLES:
         try:
             aws('dynamodb', 'delete-table', '--table-name', names.table(table), region=names.region)
@@ -748,12 +881,13 @@ def main(argv=None, aws=None, ask=None, out=print, tools=None):
     if args.cleanup_test and args.prefix == DEFAULT_PREFIX:
         out('--cleanup-test needs --prefix of a test deployment; it never deletes the production names.')
         return 2
+    tools = tools or Tools()
     if args.dry_run:
         names = Names(args.prefix, args.account or '<account>', args.region)
-        show_plan(plan(names, waf=args.waf), names, out)
+        show_plan(plan(names, waf=args.waf, repo=tools.repo()), names, out)
         out('Dry run: no AWS calls were made.')
         return 0
-    aws, ask, tools = aws or cli, ask or terminal_ask, tools or Tools()
+    aws, ask = aws or cli, ask or terminal_ask
     try:
         account = preflight(aws, Names(args.prefix, region=args.region), args.account)
         names = Names(args.prefix, account, args.region)

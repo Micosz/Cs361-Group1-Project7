@@ -29,5 +29,5 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install cfn-lint==1.60.0
       - run: |
-          cfn-lint --regions ap-southeast-1 --template infra/*.yaml infra/account/frontend.yaml infra/account/data.yaml infra/account/backend.yaml
+          cfn-lint --regions ap-southeast-1 --template infra/*.yaml infra/account/bootstrap.yaml infra/account/frontend.yaml infra/account/data.yaml infra/account/backend.yaml
           cfn-lint --regions us-east-1 --template infra/account/waf.yaml

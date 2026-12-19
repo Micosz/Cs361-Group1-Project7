@@ -12,9 +12,22 @@ Parameters:
     Default: 'false'
     AllowedValues: ['false', 'true']
     Description: Set true after creating the backend stack with the same prefix.
+  GitHubRepo:
+    Type: String
+    Default: ''
+    AllowedPattern: '(|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)'
+    Description: Optional owner/repo to connect Amplify Hosting directly to GitHub branch main.
+  GitHubToken:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Optional fine-grained GitHub token used once to connect Amplify to the repository.
 
 Conditions:
   HasBackend: !Equals [!Ref ConnectBackend, 'true']
+  HasGitHubToken: !And
+    - !Not [!Equals [!Ref GitHubRepo, '']]
+    - !Not [!Equals [!Ref GitHubToken, '']]
 
 Resources:
   ArtifactBucket:
@@ -43,6 +56,8 @@ Resources:
     Properties:
       Name: !Sub '${Prefix}-hosting'
       Platform: WEB
+      Repository: !If [HasGitHubToken, !Sub 'https://github.com/${GitHubRepo}', !Ref AWS::NoValue]
+      AccessToken: !If [HasGitHubToken, !Ref GitHubToken, !Ref AWS::NoValue]
       # API rules must come before the catch-all that returns the HTML shell.
       CustomRules: !If
         - HasBackend
@@ -75,7 +90,7 @@ Resources:
       AppId: !GetAtt HostingApp.AppId
       BranchName: main
       Stage: PRODUCTION
-      EnableAutoBuild: false
+      EnableAutoBuild: !If [HasGitHubToken, true, false]
 
 Outputs:
   AppId:
