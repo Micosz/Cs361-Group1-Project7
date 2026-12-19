@@ -242,23 +242,27 @@ def batch_put_items(aws, names, table_name, items):
             raise Stop(f'Unprocessed DynamoDB items remained while restoring {table_name}. Re-run restore.')
 
 
+def remap_document_versions(items, uploaded_versions):
+    """Rewrite storageVersionId on Business document items to match newly uploaded S3 VersionIds."""
+    remapped = 0
+    for item in items:
+        obj_key = (item.get('objectKey') or {}).get('S')
+        if obj_key and obj_key in uploaded_versions and 'storageVersionId' in item:
+            new_version = uploaded_versions[obj_key]
+            if new_version:
+                item['storageVersionId'] = {'S': new_version}
+                remapped += 1
+    return remapped
+
+
 def restore_from_dir(aws, names, source_dir, manifest, out):
-    """Restore the 4 data tables and S3 objects from source_dir and verify counts + SHA-256 checksums."""
+    """Restore S3 objects first (capturing new VersionIds), then 4 tables, and verify counts + SHA-256 checksums."""
     validate_manifest(manifest)
     tables_dir = source_dir / 'tables'
     files_dir = source_dir / 'files'
 
-    # Write tables
-    for suffix in DATA_TABLES:
-        path = tables_dir / f'{suffix}.json'
-        if not path.is_file():
-            continue
-        items = json.loads(path.read_text(encoding='utf-8'))
-        dest_table = names.table(suffix)
-        batch_put_items(aws, names, dest_table, items)
-        out(f'  restored table {dest_table}: {len(items)} item(s)')
-
-    # Write S3 documents
+    # 1. Write S3 documents first so we know each destination VersionId before writing Business metadata.
+    uploaded_versions = {}
     for key, meta in sorted(manifest['objects'].items()):
         validate_object_key(key)
         src_file = files_dir / key
@@ -266,8 +270,23 @@ def restore_from_dir(aws, names, source_dir, manifest, out):
             raise Stop(f'Backup archive is missing object file: {key}')
         if sha256_file(src_file) != meta['sha256']:
             raise Stop(f'Local checksum mismatch before upload for {key}.')
-        aws('s3api', 'put-object', '--bucket', names.documents, '--key', key, '--body', str(src_file),
-            '--server-side-encryption', 'AES256', region=names.region)
+        res = aws('s3api', 'put-object', '--bucket', names.documents, '--key', key, '--body', str(src_file),
+                  '--server-side-encryption', 'AES256', region=names.region)
+        version_id = (res or {}).get('VersionId')
+        if version_id:
+            uploaded_versions[key] = version_id
+
+    # 2. Write tables (remapping storageVersionId on Business items to the destination bucket's VersionIds).
+    for suffix in DATA_TABLES:
+        path = tables_dir / f'{suffix}.json'
+        if not path.is_file():
+            continue
+        items = json.loads(path.read_text(encoding='utf-8'))
+        remapped = remap_document_versions(items, uploaded_versions) if suffix == 'Business' else 0
+        dest_table = names.table(suffix)
+        batch_put_items(aws, names, dest_table, items)
+        note = f' ({remapped} document VersionId(s) remapped)' if remapped else ''
+        out(f'  restored table {dest_table}: {len(items)} item(s){note}')
 
     # Verify table item counts match manifest
     for suffix in DATA_TABLES:

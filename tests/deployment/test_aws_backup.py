@@ -19,10 +19,12 @@ PASSPHRASE = 'synthetic-backup-passphrase-123'
 class FakeAwsAccount:
     """In-memory DynamoDB + S3 account supporting scan, batch-write-item, list-objects-v2, get/put-object."""
 
-    def __init__(self, account_id, tables=None, objects=None):
+    def __init__(self, account_id, tables=None, objects=None, version_prefix='v'):
         self.account_id = account_id
         self.tables = {k: list(v) for k, v in (tables or {}).items()}
         self.objects = dict(objects or {})
+        self.version_prefix = version_prefix
+        self.version_counter = 0
         self.calls = []
 
     def __call__(self, service, operation, *args, region):
@@ -60,7 +62,8 @@ class FakeAwsAccount:
             key = option('--key')
             body_path = Path(option('--body'))
             self.objects[key] = body_path.read_bytes()
-            return {'VersionId': 'v1'}
+            self.version_counter += 1
+            return {'VersionId': f'{self.version_prefix}-{self.version_counter}'}
         raise AssertionError(f'Unexpected AWS call: {service} {operation} {args}')
 
 
@@ -69,7 +72,12 @@ def sample_source():
         'CSTUHub-Users': [{'id': {'S': 'u1'}, 'displayName': {'S': 'staff'}}],
         'CSTUHub-IdentityLinks': [{'subjectKey': {'S': 'sub-1'}, 'userId': {'S': 'u1'}}],
         'CSTUHub-Partner': [{'id': {'S': 'p1'}, 'type': {'S': 'partner'}, 'name': {'S': 'Partner A'}}],
-        'CSTUHub-Business': [{'id': {'S': 'b1'}, 'kind': {'S': 'agreement'}}],
+        'CSTUHub-Business': [
+            {'id': {'S': 'b1'}, 'kind': {'S': 'agreement'}},
+            {'id': {'S': 'doc-1'}, 'kind': {'S': 'document'},
+             'objectKey': {'S': 'documents/ready/mou-1.pdf'},
+             'storageVersionId': {'S': 'src-old-version-111'}},
+        ],
         'CSTUHub-Sessions': [{'tokenHash': {'S': 'should-never-migrate'}}],
         'CSTUHub-LoginRate': [{'key': {'S': 'ip-1'}}],
     }
@@ -160,6 +168,26 @@ class EncryptedExportRestoreTests(unittest.TestCase):
             self.assertEqual(set(dst.objects), {'documents/ready/mou-1.pdf', 'documents/ready/report-2.txt'})
             self.assertEqual(dst.objects['documents/ready/mou-1.pdf'], b'%PDF-1.4 synthetic mou')
             self.assertIn('verified', ok_text.lower())
+
+    def test_restore_remaps_business_storage_version_id_to_destination_s3_version(self):
+        src = sample_source()
+        dst = FakeAwsAccount(DST_ACCOUNT, version_prefix='dst-ver')
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / 'cstuhub-backup.enc'
+            self.assertEqual(run_cli(['export', '--out', str(archive)],
+                                     answers=[PASSPHRASE, PASSPHRASE], aws=src)[0], 0)
+            code, text = run_cli(['restore', '--in', str(archive), '--yes'], answers=[PASSPHRASE], aws=dst)
+            self.assertEqual(code, 0, text)
+            doc = next(i for i in dst.tables['CSTUHub-Business'] if i['id']['S'] == 'doc-1')
+            self.assertNotEqual(doc['storageVersionId']['S'], 'src-old-version-111')
+            self.assertTrue(doc['storageVersionId']['S'].startswith('dst-ver-'))
+            # Ensure S3 put-object happened before Business batch-write-item.
+            first_put = next(i for i, c in enumerate(dst.calls) if c[1] == 'put-object')
+            last_put = max(i for i, c in enumerate(dst.calls) if c[1] == 'put-object')
+            first_batch = next(i for i, c in enumerate(dst.calls) if c[1] == 'batch-write-item')
+            self.assertLess(first_put, first_batch)
+            self.assertLess(last_put, first_batch)
+            self.assertIn('VersionId(s) remapped', text)
 
     def test_tampered_encrypted_archive_is_rejected_before_any_write(self):
         src = sample_source()
