@@ -6,7 +6,8 @@
     async function request(path, options = {}) {
         const { timeoutMs = 15000, ...fetchOptions } = options;
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        let timedOut = false;
+        const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
         const external = fetchOptions.signal;
         const abort = () => controller.abort();
         external?.addEventListener('abort', abort, { once: true });
@@ -22,7 +23,9 @@
             catch {
                 const contentType = response.headers.get('content-type')?.split(';')[0].trim();
                 const details = ['HTTP ' + response.status, contentType].filter(Boolean).join(', ');
-                const error = new Error('คำตอบจากระบบไม่ถูกต้อง (' + details + ')');
+                const error = new Error(response.status === 403
+                    ? 'คำขอถูกระบบความปลอดภัยปฏิเสธ (' + details + ')'
+                    : 'คำตอบจากระบบไม่ถูกต้อง (' + details + ')');
                 error.status = response.status;
                 error.contentType = contentType;
                 throw error;
@@ -34,6 +37,14 @@
                 throw error;
             }
             return data;
+        } catch (error) {
+            if (timedOut && error?.name === 'AbortError') {
+                const timeoutError = new Error('การเชื่อมต่อหมดเวลา กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+                timeoutError.code = 'REQUEST_TIMEOUT';
+                timeoutError.name = 'TimeoutError';
+                throw timeoutError;
+            }
+            throw error;
         } finally { clearTimeout(timer); external?.removeEventListener('abort', abort); }
     }
     function validate(data) {

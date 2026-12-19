@@ -55,8 +55,19 @@
         FILE_TOO_LARGE:'ไฟล์เกินขนาดที่ระบบรับได้', INVALID_UPLOAD:'อ่านไฟล์ไม่ได้ กรุณาเลือกไฟล์ที่รองรับ',
         AGREEMENT_DATES_CONFIRMATION_REQUIRED:'กรุณายืนยันการเปลี่ยนช่วงวันที่ในทะเบียนข้อตกลง',
         FORBIDDEN:'บัญชีนี้ไม่มีสิทธิ์ดำเนินการ', NOT_FOUND:'ไม่พบรายการในขอบเขตของบัญชีนี้',
-        INVALID_FIELDS:'กรุณาตรวจสอบข้อมูลที่กรอก', AUTH_REQUIRED:'กรุณาเข้าสู่ระบบอีกครั้ง'};
-    const message = error => messages[error.message] || error.message || 'กรุณาลองใหม่';
+        INVALID_FIELDS:'กรุณาตรวจสอบข้อมูลที่กรอก', AUTH_REQUIRED:'กรุณาเข้าสู่ระบบอีกครั้ง',
+        REQUEST_TIMEOUT:'อัปโหลดหรือเชื่อมต่อหมดเวลา กรุณาลองใหม่อีกครั้ง'};
+    const message = error => {
+        if (!error) return 'กรุณาลองใหม่';
+        if (error.code === 'REQUEST_TIMEOUT' || error.name === 'TimeoutError')
+            return messages.REQUEST_TIMEOUT;
+        if (error.name === 'AbortError')
+            return 'ยกเลิกคำขอแล้ว';
+        if (error.status === 413) return messages.FILE_TOO_LARGE;
+        if (error.status === 403 && error.contentType && error.contentType !== 'application/json')
+            return 'คำขอถูกระบบความปลอดภัยปฏิเสธ (HTTP 403) กรุณาตรวจสอบขนาดหรือชนิดไฟล์แล้วลองใหม่';
+        return messages[error.message] || error.message || 'กรุณาลองใหม่';
+    };
     function replace(row) {
         state.listRevision++;
         const index = state.rows.findIndex(r => r.id === row.id);
@@ -73,7 +84,8 @@
         if (row && row.version != null) headers['If-Match'] = '"' + row.version + '"';
         if (options.key) headers['Idempotency-Key'] = options.key;
         const result = await auth.request((row ? proposalPath(row) : '/proposals') + suffix, {
-            method:options.method || 'POST', headers, body:body instanceof FormData ? body : JSON.stringify(body)
+            method:options.method || 'POST', headers, body:body instanceof FormData ? body : JSON.stringify(body),
+            timeoutMs:options.timeoutMs
         });
         if (state !== current) throw Error('AUTH_REQUIRED');
         replace(result.data);
@@ -82,7 +94,7 @@
     function upload(current, row, purpose, file) {
         const data = new FormData();
         data.append('file', file); data.append('displayName', file.name);
-        return write(current, row, '/files/' + purpose, data);
+        return write(current, row, '/files/' + purpose, data, {timeoutMs:30000});
     }
     const app = {$, auth, node, button, person, peopleCount, kinds, stages, statuses,
         dateTime, deadlineTime, statusText, message, proposalPath, write, upload, current:() => state,
