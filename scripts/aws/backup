@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Back up or restore CSTU Hub data across AWS accounts. See: scripts/aws/backup --help
+set -euo pipefail
+exec python3 "$(dirname "$0")/cstuhub_backup.py" "$@"
