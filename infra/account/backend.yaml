@@ -1,0 +1,434 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: CSTUHub Lambda functions and HTTP API
+
+Parameters:
+  Prefix:
+    Type: String
+    Default: cstuhub
+    AllowedPattern: '[a-z][a-z0-9-]{1,15}[a-z0-9]'
+    ConstraintDescription: 3 to 17 lowercase letters, digits or hyphens. cstuhub gives the production names.
+  SessionOrigin:
+    Type: String
+    AllowedPattern: 'https://[A-Za-z0-9.-]+'
+    Description: HTTPS origin of the website (Amplify branch URL), without a trailing slash.
+  ArtifactPrefix:
+    Type: String
+    AllowedPattern: 'releases/[a-f0-9]{40}'
+  AuthZipVersion:
+    Type: String
+    MinLength: 1
+    AllowedPattern: '.+'
+  TuZipVersion:
+    Type: String
+    MinLength: 1
+    AllowedPattern: '.+'
+  FetchZipVersion:
+    Type: String
+    MinLength: 1
+    AllowedPattern: '.+'
+  PublicZipVersion:
+    Type: String
+    MinLength: 1
+    AllowedPattern: '.+'
+  AuthSecretVersion:
+    Type: String
+    AllowedPattern: '[A-Za-z0-9-]{32,64}'
+    Description: VersionId of the Secrets Manager JSON secret at Prefix/auth.
+  TuSecretVersion:
+    Type: String
+    Default: ''
+    AllowedPattern: '([A-Za-z0-9-]{32,64})?'
+    Description: VersionId of the secret at Prefix/tu holding appKey. Empty leaves TU sign-in unconfigured.
+  StudentScopeId:
+    Type: String
+    Default: cs-program
+    AllowedPattern: '[a-z0-9-]{1,40}'
+  CourseTestEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  ApiRateLimit:
+    Type: Number
+    Default: 10
+    MinValue: 1
+    MaxValue: 20
+  FeedbackSummaryModelId:
+    Type: String
+    Default: ''
+    AllowedPattern: '[A-Za-z0-9.:_/-]{0,200}'
+    Description: Optional Bedrock model or inference profile id for staff comment summaries. Empty keeps the feature off.
+
+Conditions:
+  IsProduction: !Equals [!Ref Prefix, cstuhub]
+  HasTuKey: !Not [!Equals [!Ref TuSecretVersion, '']]
+  UseCourseAccounts: !Equals [!Ref CourseTestEnabled, 'true']
+  UseFeedbackSummary: !Not [!Equals [!Ref FeedbackSummaryModelId, '']]
+
+Resources:
+  LogPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [logs:CreateLogStream, logs:PutLogEvents]
+            Resource:
+              - !GetAtt AuthLogs.Arn
+              - !GetAtt TuLogs.Arn
+              - !GetAtt FetchLogs.Arn
+              - !GetAtt PublicLogs.Arn
+
+  AuthRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref LogPolicy
+      Policies:
+        - PolicyName: AuthRuntime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:ConditionCheckItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:Scan
+                  - dynamodb:UpdateItem
+                Resource:
+                  - !Sub
+                    - 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Table}'
+                    - Table:
+                        Fn::ImportValue: !Sub '${Prefix}-data-UserTable'
+                  - !Sub
+                    - 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Table}'
+                    - Table:
+                        Fn::ImportValue: !Sub '${Prefix}-data-IdentityTable'
+                  - !Sub
+                    - 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Table}'
+                    - Table:
+                        Fn::ImportValue: !Sub '${Prefix}-data-SessionTable'
+                  - !Sub
+                    - 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Table}'
+                    - Table:
+                        Fn::ImportValue: !Sub '${Prefix}-data-LoginRateTable'
+                  - !Sub
+                    - 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Table}'
+                    - Table:
+                        Fn::ImportValue: !Sub '${Prefix}-data-PartnerTable'
+                  - !Sub
+                    - 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Table}'
+                    - Table:
+                        Fn::ImportValue: !Sub '${Prefix}-data-BusinessTable'
+              - Effect: Allow
+                Action: dynamodb:Query
+                Resource:
+                  - !Sub
+                    - 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Table}'
+                    - Table:
+                        Fn::ImportValue: !Sub '${Prefix}-data-PartnerTable'
+                  - !Sub
+                    - 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Table}/index/scope-entity-id'
+                    - Table:
+                        Fn::ImportValue: !Sub '${Prefix}-data-BusinessTable'
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt TuFunction.Arn
+              - Effect: Allow
+                Action: s3:GetBucketPublicAccessBlock
+                Resource: !Sub
+                  - 'arn:${AWS::Partition}:s3:::${Bucket}'
+                  - Bucket:
+                      Fn::ImportValue: !Sub '${Prefix}-data-DocumentsBucket'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub
+                  - 'arn:${AWS::Partition}:s3:::${Bucket}/documents/*'
+                  - Bucket:
+                      Fn::ImportValue: !Sub '${Prefix}-data-DocumentsBucket'
+              - !If
+                - UseFeedbackSummary
+                - Effect: Allow
+                  Action: bedrock:InvokeModel
+                  Resource:
+                    - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/*'
+                    - !Sub 'arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*'
+                - !Ref AWS::NoValue
+
+  TuRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref LogPolicy
+
+  CatalogRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref LogPolicy
+      Policies:
+        - PolicyName: CatalogRuntime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: dynamodb:Scan
+                Resource: !Sub
+                  - 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Table}'
+                  - Table:
+                      Fn::ImportValue: !Sub '${Prefix}-data-PartnerTable'
+
+  AuthLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !If [IsProduction, /aws/lambda/CSTUHubAuth, !Sub '/aws/lambda/${Prefix}-CSTUHubAuth']
+      RetentionInDays: 90
+
+  AuthFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !If [IsProduction, CSTUHubAuth, !Sub '${Prefix}-CSTUHubAuth']
+      Runtime: python3.12
+      Handler: backend.lambda_function.handler
+      Architectures: [x86_64]
+      MemorySize: 256
+      Timeout: 90
+      Role: !GetAtt AuthRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref AuthLogs
+      Code:
+        S3Bucket: !Sub '${Prefix}-artifacts-${AWS::AccountId}-${AWS::Region}'
+        S3Key: !Sub '${ArtifactPrefix}/CSTUHubAuth.zip'
+        S3ObjectVersion: !Ref AuthZipVersion
+      Environment:
+        Variables:
+          AUTH_V3_ENABLED: 'true'
+          SESSION_ORIGIN: !Ref SessionOrigin
+          SESSION_CSRF_SECRET: !Sub '{{resolve:secretsmanager:${Prefix}/auth:SecretString:sessionCsrf::${AuthSecretVersion}}}'
+          IDENTITY_HMAC_SECRET: !Sub '{{resolve:secretsmanager:${Prefix}/auth:SecretString:identityHmac::${AuthSecretVersion}}}'
+          STUDENT_SCOPE_ID: !Ref StudentScopeId
+          USER_TABLE:
+            Fn::ImportValue: !Sub '${Prefix}-data-UserTable'
+          IDENTITY_TABLE:
+            Fn::ImportValue: !Sub '${Prefix}-data-IdentityTable'
+          SESSION_TABLE:
+            Fn::ImportValue: !Sub '${Prefix}-data-SessionTable'
+          LOGIN_RATE_TABLE:
+            Fn::ImportValue: !Sub '${Prefix}-data-LoginRateTable'
+          PARTNER_TABLE:
+            Fn::ImportValue: !Sub '${Prefix}-data-PartnerTable'
+          BUSINESS_TABLE:
+            Fn::ImportValue: !Sub '${Prefix}-data-BusinessTable'
+          DOCUMENT_BUCKET:
+            Fn::ImportValue: !Sub '${Prefix}-data-DocumentsBucket'
+          DOCUMENT_DIRECT_UPLOAD_ENABLED: 'true'
+          TU_AUTH_FUNCTION_NAME: !Ref TuFunction
+          COURSE_TEST_ENABLED: !Ref CourseTestEnabled
+          COURSE_TEST_ACCOUNTS: !If
+            - UseCourseAccounts
+            - !Sub '{{resolve:secretsmanager:${Prefix}/auth:SecretString:courseAccounts::${AuthSecretVersion}}}'
+            - !Ref AWS::NoValue
+          FEEDBACK_SUMMARY_MODEL_ID: !If [UseFeedbackSummary, !Ref FeedbackSummaryModelId, !Ref AWS::NoValue]
+
+  TuLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !If [IsProduction, /aws/lambda/tuAuthLogin, !Sub '/aws/lambda/${Prefix}-tuAuthLogin']
+      RetentionInDays: 90
+
+  TuFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !If [IsProduction, tuAuthLogin, !Sub '${Prefix}-tuAuthLogin']
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Architectures: [arm64]
+      Timeout: 15
+      Role: !GetAtt TuRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref TuLogs
+      Code:
+        S3Bucket: !Sub '${Prefix}-artifacts-${AWS::AccountId}-${AWS::Region}'
+        S3Key: !Sub '${ArtifactPrefix}/tuAuthLogin.zip'
+        S3ObjectVersion: !Ref TuZipVersion
+      Environment: !If
+        - HasTuKey
+        - Variables:
+            TU_APP_KEY: !Sub '{{resolve:secretsmanager:${Prefix}/tu:SecretString:appKey::${TuSecretVersion}}}'
+        - !Ref AWS::NoValue
+
+  FetchLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !If [IsProduction, /aws/lambda/fetchPartnersData, !Sub '/aws/lambda/${Prefix}-fetchPartnersData']
+      RetentionInDays: 90
+
+  FetchFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !If [IsProduction, fetchPartnersData, !Sub '${Prefix}-fetchPartnersData']
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Architectures: [x86_64]
+      Timeout: 3
+      Role: !GetAtt CatalogRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref FetchLogs
+      Code:
+        S3Bucket: !Sub '${Prefix}-artifacts-${AWS::AccountId}-${AWS::Region}'
+        S3Key: !Sub '${ArtifactPrefix}/fetchPartnersData.zip'
+        S3ObjectVersion: !Ref FetchZipVersion
+      Environment:
+        Variables:
+          PARTNER_TABLE:
+            Fn::ImportValue: !Sub '${Prefix}-data-PartnerTable'
+
+  PublicLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !If [IsProduction, /aws/lambda/getPublicPartners, !Sub '/aws/lambda/${Prefix}-getPublicPartners']
+      RetentionInDays: 90
+
+  PublicFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !If [IsProduction, getPublicPartners, !Sub '${Prefix}-getPublicPartners']
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Architectures: [arm64]
+      Timeout: 3
+      Role: !GetAtt CatalogRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref PublicLogs
+      Code:
+        S3Bucket: !Sub '${Prefix}-artifacts-${AWS::AccountId}-${AWS::Region}'
+        S3Key: !Sub '${ArtifactPrefix}/getPublicPartners.zip'
+        S3ObjectVersion: !Ref PublicZipVersion
+      Environment:
+        Variables:
+          PARTNER_TABLE:
+            Fn::ImportValue: !Sub '${Prefix}-data-PartnerTable'
+
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub '${Prefix}-http'
+      ProtocolType: HTTP
+  DefaultStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [AuthRoute, FetchRoute, LegacyLoginRoute, TuRoute]
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: !Ref ApiRateLimit
+
+  AuthIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt AuthFunction.Arn
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 25000
+  AuthRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'ANY /api/{proxy+}'
+      Target: !Sub 'integrations/${AuthIntegration}'
+  AuthInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuthFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/api/*'
+
+  FetchIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt FetchFunction.Arn
+      PayloadFormatVersion: '2.0'
+  FetchRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'ANY /fetchPartnersData'
+      Target: !Sub 'integrations/${FetchIntegration}'
+  FetchInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref FetchFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/fetchPartnersData'
+
+  TuIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt TuFunction.Arn
+      PayloadFormatVersion: '2.0'
+  LegacyLoginRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'POST /login'
+      Target: !Sub 'integrations/${TuIntegration}'
+  TuRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'ANY /tuAuthLogin'
+      Target: !Sub 'integrations/${TuIntegration}'
+  LegacyLoginInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref TuFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/POST/login'
+  TuInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref TuFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/tuAuthLogin'
+
+Outputs:
+  ApiEndpoint:
+    Value: !Sub '${HttpApi.ApiEndpoint}/${DefaultStage}'
+    Export:
+      Name: !Sub '${AWS::StackName}-ApiEndpoint'
+  PublicFunctionName:
+    Value: !Ref PublicFunction
