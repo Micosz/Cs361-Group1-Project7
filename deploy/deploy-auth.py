@@ -9,8 +9,8 @@ import re
 import subprocess
 import zipfile
 
-ACCOUNT = "781485979426"
-REGION = "ap-southeast-1"
+ACCOUNT = os.environ.get("AWS_DEPLOY_ACCOUNT_ID") or "781485979426"
+REGION = os.environ.get("AWS_REGION") or "ap-southeast-1"
 FUNCTION = "CSTUHubAuth"
 ARN = f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:{FUNCTION}"
 
@@ -21,9 +21,23 @@ NODE_FUNCTIONS = {
 }
 
 
+def target_account():
+    account = os.environ.get("AWS_DEPLOY_ACCOUNT_ID") or ACCOUNT
+    if not re.fullmatch(r"\d{12}", account):
+        raise RuntimeError("Invalid AWS_DEPLOY_ACCOUNT_ID; expected 12 digits")
+    return account
+
+
+def target_region():
+    region = os.environ.get("AWS_REGION") or REGION
+    if not re.fullmatch(r"[a-z]{2}-[a-z]+-\d+", region):
+        raise RuntimeError("Invalid AWS_REGION")
+    return region
+
+
 def aws(service, *args):
     result = subprocess.run(
-        ["aws", service, *args, "--region", REGION, "--output", "json"],
+        ["aws", service, *args, "--region", target_region(), "--output", "json"],
         capture_output=True, text=True, check=False, timeout=330,
     )
     if result.returncode:
@@ -58,9 +72,11 @@ def main():
     parser.add_argument('--function', choices=[FUNCTION, *NODE_FUNCTIONS], default=FUNCTION)
     parser.add_argument('--preflight', action='store_true', help='Validate artifact and AWS target without writes')
     args = parser.parse_args()
+    account = target_account()
+    region = target_region()
     function = args.function
     node = function in NODE_FUNCTIONS
-    arn = f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:{function}"
+    arn = f"arn:aws:lambda:{region}:{account}:function:{function}"
     runtime = 'nodejs24.x' if node else 'python3.12'
     handler = 'index.handler' if node else 'backend.lambda_function.handler'
     entry = NODE_FUNCTIONS[function] if node else 'backend/lambda_function.py'
@@ -81,9 +97,9 @@ def main():
     ).split()
     if not remote or remote[0] != args.commit:
         raise RuntimeError("Main moved; release the current main commit instead")
-    if aws("sts", "get-caller-identity")["Account"] != ACCOUNT:
+    if aws("sts", "get-caller-identity")["Account"] != account:
         raise RuntimeError("Unexpected AWS account")
-    print(f"Checking Lambda target {function} in {REGION}.", flush=True)
+    print(f"Checking Lambda target {function} in {region}.", flush=True)
     before = configuration(function)
     if (before["FunctionArn"] != arn or before["Runtime"] != runtime
             or before["Handler"] != handler

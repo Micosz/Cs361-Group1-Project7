@@ -26,10 +26,10 @@ class FakeAws:
             answer(args) if callable(answer) else answer)
 
 
-def run(argv, aws=None, answers=()):
+def run(argv, aws=None, answers=(), tools=None):
     output, replies = [], list(answers)
     code = deploy.main(argv, aws=aws or FakeAws(), ask=lambda question, secret=False: replies.pop(0),
-                       out=output.append)
+                       out=output.append, tools=tools)
     return code, '\n'.join(output)
 
 
@@ -39,7 +39,8 @@ class DryRunTests(unittest.TestCase):
         code, text = run(['--dry-run'], aws)
         self.assertEqual(code, 0)
         self.assertEqual(aws.calls, [])
-        # Stacks in dependency order: hosting/artifacts first, data, backend, then rewrites.
+        # Stacks in dependency order: bootstrap, hosting/artifacts, data, backend, then rewrites.
+        self.assertIn('cstuhub-bootstrap', text)
         self.assertLess(text.index('cstuhub-frontend'), text.index('cstuhub-data'))
         self.assertLess(text.index('cstuhub-data'), text.index('cstuhub-backend'))
         self.assertIn('CSTUHub-Users', text)
@@ -71,6 +72,15 @@ class DryRunTests(unittest.TestCase):
         self.assertIn('trial1-Firewall', text)
         self.assertIn('ap-northeast-1', text)
 
+    def test_parse_github_repo_supports_https_and_ssh_remotes_for_forks(self):
+        self.assertEqual(deploy.parse_github_repo('https://github.com/Micosz/Cs361-Group1-Project7.git'),
+                         'Micosz/Cs361-Group1-Project7')
+        self.assertEqual(deploy.parse_github_repo('https://github.com/friend-user/my-fork'),
+                         'friend-user/my-fork')
+        self.assertEqual(deploy.parse_github_repo('git@github.com:friend-user/my-fork.git'),
+                         'friend-user/my-fork')
+        self.assertIsNone(deploy.parse_github_repo('https://example.com/not-github/repo.git'))
+
 
 ACCOUNT = '123456789012'
 PASSWORD = 'synthetic-only-password'
@@ -95,7 +105,8 @@ class PreflightTests(unittest.TestCase):
 
 
 READS = ('get-caller-identity', 'describe-stacks', 'list-apps', 'list-service-quotas', 'get-secret-value',
-         'describe-secret', 'head-object', 'get-item', 'get-app', 'get-job', 'describe-change-set')
+         'describe-secret', 'head-object', 'get-item', 'get-app', 'get-job', 'describe-change-set',
+         'list-open-id-connect-providers')
 
 
 def writes(aws):
@@ -114,14 +125,14 @@ EXISTING = {**IDENTITY, ('cloudformation', 'describe-stacks'):
 class ConfirmationTests(unittest.TestCase):
     def test_empty_account_asks_once_and_declining_changes_nothing(self):
         aws = FakeAws(EMPTY)
-        code, text = run([], aws, answers=[PASSWORD, EMAIL, '', 'n'])
+        code, text = run([], aws, answers=[PASSWORD, EMAIL, '', '', 'n'])
         self.assertNotEqual(code, 0)
         self.assertIn('CSTUHub-Users', text)  # the plan is shown before the question
         self.assertEqual(writes(aws), [])
 
     def test_invalid_alert_email_stops_before_any_write(self):
         aws = FakeAws(EMPTY)
-        code, text = run([], aws, answers=[PASSWORD, 'not-an-email', '', 'y'])
+        code, text = run([], aws, answers=[PASSWORD, 'not-an-email', '', '', 'y'])
         self.assertNotEqual(code, 0)
         self.assertIn('email', text.lower())
         self.assertEqual(writes(aws), [])
@@ -137,7 +148,7 @@ class ConfirmationTests(unittest.TestCase):
 class Account(FakeAws):
     """A small in-memory AWS account: stacks (by region), change sets, secrets, Users rows and artifacts."""
 
-    def __init__(self, stacks=(), waf_stacks=(), no_changes=False):
+    def __init__(self, stacks=(), waf_stacks=(), no_changes=False, oidc_exists=False):
         super().__init__(IDENTITY)
         self.stacks = {}
         for name in stacks:
@@ -155,11 +166,17 @@ class Account(FakeAws):
             }
         self.secrets, self.users, self.no_changes, self.pending = {}, {}, no_changes, {}
         self.waf_associations = []
+        self.oidc_exists = oidc_exists
 
     @staticmethod
     def outputs_for(name):
         kind = name.rsplit('-', 1)[1]
+        prefix = name.rsplit('-', 1)[0]
         values = {
+            'bootstrap': {
+                'DeployRoleName': 'CSTUHubGitHubAuthDeployRole' if prefix == 'cstuhub' else f'{prefix}-GitHubAuthDeployRole',
+                'DeployRoleArn': f'arn:aws:iam::{ACCOUNT}:role/CSTUHubGitHubAuthDeployRole',
+            },
             'frontend': {
                 'AppId': 'dabc123',
                 'AppArn': f'arn:aws:amplify:ap-southeast-1:{ACCOUNT}:apps/dabc123',
@@ -176,13 +193,19 @@ class Account(FakeAws):
         option = lambda flag: args[args.index(flag) + 1]
         if (service, operation) == ('sts', 'get-caller-identity'):
             return {'Account': ACCOUNT}
+        if (service, operation) == ('iam', 'list-open-id-connect-providers'):
+            providers = ([{'Arn': f'arn:aws:iam::{ACCOUNT}:oidc-provider/token.actions.githubusercontent.com'}]
+                         if self.oidc_exists else [])
+            return {'OpenIDConnectProviderList': providers}
         if operation == 'describe-stacks':
             key = (region, option('--stack-name'))
             if key not in self.stacks:
                 raise deploy.AwsError(service, operation, 'ValidationError')
             return {'Stacks': [self.stacks[key]]}
         if operation == 'create-change-set':
-            self.pending[(region, option('--stack-name'))] = json.loads(option('--parameters'))
+            raw = option('--parameters')
+            params = json.loads(Path(raw.removeprefix('file://')).read_text() if raw.startswith('file://') else raw)
+            self.pending[(region, option('--stack-name'))] = params
             return {}
         if operation == 'describe-change-set':
             if self.no_changes:
@@ -225,17 +248,25 @@ class Account(FakeAws):
             return {'VersionId': 'zip-' + option('--key').rsplit('/', 1)[1]}
         if operation == 'create-deployment':
             return {'jobId': '1', 'zipUploadUrl': 'https://upload.example.test'}
+        if operation == 'start-job':
+            return {'jobSummary': {'jobId': 'gh-1'}}
         if operation == 'get-job':
             return {'job': {'summary': {'status': 'SUCCEED'}}}
         return {}
 
 
 class FakeTools:
-    def __init__(self):
+    def __init__(self, repo='Micosz/Cs361-Group1-Project7', fail_github_vars=False):
         self.done = []
+        self._repo = repo
+        self.fail_github_vars = fail_github_vars
+        self.github_vars = {}
 
     def commit(self):
         return 'c' * 40
+
+    def repo(self):
+        return self._repo
 
     def package(self, function, output):
         self.done.append(('package', function))
@@ -246,12 +277,17 @@ class FakeTools:
     def upload(self, url, path):
         self.done.append(('upload', url))
 
+    def set_github_variable(self, repo, token, name, value):
+        if self.fail_github_vars:
+            raise RuntimeError('GitHub API HTTP 403')
+        self.github_vars[name] = (repo, value)
+
     def smoke(self, origin, password, out, tu_configured=False):
         self.done.append(('smoke', origin))
 
 
-def run_deploy(argv, account, answers):
-    output, replies, tools = [], list(answers), FakeTools()
+def run_deploy(argv, account, answers, tools=None):
+    output, replies, tools = [], list(answers), tools or FakeTools()
     deploy.sleep = lambda seconds: None
     code = deploy.main(argv, aws=account, ask=lambda question, secret=False: replies.pop(0),
                        out=output.append, tools=tools)
@@ -261,10 +297,12 @@ def run_deploy(argv, account, answers):
 class DeployTests(unittest.TestCase):
     def test_empty_account_runs_end_to_end_without_waf_and_reminds_to_confirm_sns_email(self):
         account = Account()
-        code, text, tools = run_deploy([], account, [PASSWORD, EMAIL, '', 'y'])
+        # Answers: password, alert email, github token (skip -> ZIP), tu key (skip), confirm create, switch GH vars (no)
+        code, text, tools = run_deploy([], account, [PASSWORD, EMAIL, '', '', 'y', 'n'])
         self.assertEqual(code, 0, text)
         changed = [(c[3], c[2][1]) for c in account.calls if c[1] == 'execute-change-set']
         self.assertEqual(changed, [
+            ('ap-southeast-1', 'cstuhub-bootstrap'),
             ('ap-southeast-1', 'cstuhub-frontend'),
             ('ap-southeast-1', 'cstuhub-data'),
             ('ap-southeast-1', 'cstuhub-backend'),
@@ -272,6 +310,8 @@ class DeployTests(unittest.TestCase):
         ])
         self.assertEqual(account.waf_associations, [])
         self.assertEqual(len(account.users), 7)
+        self.assertIn(('build',), tools.done)  # ZIP fallback when no GitHub token
+        self.assertEqual(tools.github_vars, {})  # declined switching auto-deploy
         self.assertIn(('smoke', 'https://main.dabc123.amplifyapp.com'), tools.done)
         self.assertIn('https://main.dabc123.amplifyapp.com', text)
         self.assertIn('confirm', text.lower())
@@ -285,6 +325,44 @@ class DeployTests(unittest.TestCase):
         self.assertEqual(backend['AuthZipVersion'], 'zip-CSTUHubAuth.zip')
         self.assertEqual(backend['ArtifactPrefix'], 'releases/' + 'c' * 40)
 
+    def test_github_token_connects_amplify_sets_oidc_and_switches_repo_variables_when_confirmed(self):
+        account = Account(oidc_exists=True)
+        tools = FakeTools(repo='friend-user/cstu-fork')
+        code, text, tools = run_deploy([], account, [PASSWORD, EMAIL, 'ghp_synthetic_token', '', 'y', 'y'], tools=tools)
+        self.assertEqual(code, 0, text)
+        # Fine-grained token instructions printed and token never stored in AWS Secrets Manager or passed in argv.
+        self.assertIn('Fine-grained', text)
+        self.assertNotIn('ghp_synthetic_token', json.dumps(account.secrets))
+        self.assertFalse(any('ghp_synthetic_token' in json.dumps(c) for c in account.calls))
+        # Bootstrap reuses existing OIDC provider and scopes role to the fork repo.
+        bootstrap = {p['ParameterKey']: p.get('ParameterValue')
+                     for p in account.pending[('ap-southeast-1', 'cstuhub-bootstrap')]}
+        self.assertEqual(bootstrap['GitHubRepo'], 'friend-user/cstu-fork')
+        self.assertEqual(bootstrap['CreateOidcProvider'], 'false')
+        # Amplify connects directly to GitHub main branch (start-job RELEASE, no local ZIP build).
+        frontend = {p['ParameterKey']: p.get('ParameterValue')
+                    for p in account.pending[('ap-southeast-1', 'cstuhub-frontend')]}
+        self.assertEqual(frontend['GitHubRepo'], 'friend-user/cstu-fork')
+        self.assertNotIn(('build',), tools.done)
+        self.assertTrue(any(c[1] == 'start-job' for c in account.calls))
+        # Repository variables updated via GitHub API when user confirmed 'y'.
+        self.assertEqual(tools.github_vars, {
+            'AWS_DEPLOY_ACCOUNT_ID': ('friend-user/cstu-fork', ACCOUNT),
+            'AWS_DEPLOY_ROLE_NAME': ('friend-user/cstu-fork', 'CSTUHubGitHubAuthDeployRole'),
+            'AWS_REGION': ('friend-user/cstu-fork', 'ap-southeast-1'),
+        })
+
+    def test_github_variable_api_failure_prints_manual_values_without_failing_deploy(self):
+        account = Account()
+        tools = FakeTools(fail_github_vars=True)
+        code, text, _ = run_deploy([], account, [PASSWORD, EMAIL, 'ghp_synthetic_token', '', 'y', 'y'], tools=tools)
+        self.assertEqual(code, 0, text)
+        self.assertIn('AWS_DEPLOY_ACCOUNT_ID', text)
+        self.assertIn('AWS_DEPLOY_ROLE_NAME', text)
+        self.assertIn('AWS_REGION', text)
+        self.assertIn(ACCOUNT, text)
+        self.assertIn('CSTUHubGitHubAuthDeployRole', text)
+
     def test_waf_option_creates_us_east_1_stack_and_associates_with_amplify_app(self):
         account = Account()
         attempts = {'count': 0}
@@ -297,7 +375,7 @@ class DeployTests(unittest.TestCase):
                 raise deploy.AwsError('wafv2', 'associate-web-acl', 'WAFUnavailableEntityException')
             return base(account, service, operation, *args, region=region)
 
-        code, text, _ = run_deploy(['--waf'], flaky_waf, [PASSWORD, EMAIL, '', 'y'])
+        code, text, _ = run_deploy(['--waf'], flaky_waf, [PASSWORD, EMAIL, '', '', 'y', 'n'])
         self.assertEqual(code, 0, text)
         changed = [(c[3], c[2][1]) for c in account.calls if c[1] == 'execute-change-set']
         self.assertIn(('us-east-1', 'cstuhub-waf'), changed)
@@ -316,7 +394,7 @@ class DeployTests(unittest.TestCase):
 
     def test_course_accounts_get_their_role_and_only_executive_manages_roles(self):
         account = Account()
-        run_deploy([], account, [PASSWORD, EMAIL, '', 'y'])
+        run_deploy([], account, [PASSWORD, EMAIL, '', '', 'y', 'n'])
         roles = {u['displayName']['S']: ([g['M']['role']['S'] for g in u['grants']['L']],
                                          len(u['capabilities']['L'])) for u in account.users.values()}
         self.assertEqual(roles['studenta'], (['student'], 0))
@@ -326,7 +404,7 @@ class DeployTests(unittest.TestCase):
 
     def test_tu_key_entered_at_start_is_stored_and_passed_to_the_backend(self):
         account = Account()
-        code, text, _ = run_deploy([], account, [PASSWORD, EMAIL, 'tu-key-value', 'y'])
+        code, text, _ = run_deploy([], account, [PASSWORD, EMAIL, '', 'tu-key-value', 'y', 'n'])
         self.assertEqual(code, 0, text)
         self.assertIn('cstuhub/tu', account.secrets)
         backend = {p['ParameterKey']: p.get('ParameterValue')
@@ -334,15 +412,16 @@ class DeployTests(unittest.TestCase):
         self.assertEqual(backend['TuSecretVersion'], account.secrets['cstuhub/tu']['VersionId'])
 
     def test_existing_deployment_confirms_each_stack_and_declining_stops_there(self):
-        account = Account(stacks=['cstuhub-frontend', 'cstuhub-data', 'cstuhub-backend'])
-        code, text, _ = run_deploy([], account, [PASSWORD, '', '', 'n'])
+        account = Account(stacks=['cstuhub-bootstrap', 'cstuhub-frontend', 'cstuhub-data', 'cstuhub-backend'])
+        code, text, _ = run_deploy([], account, [PASSWORD, '', '', '', 'n'])
         self.assertNotEqual(code, 0)
-        self.assertIn('Changes to cstuhub-frontend', text)
+        self.assertIn('Changes to cstuhub-bootstrap', text)
         self.assertFalse(any(c[1] == 'execute-change-set' for c in account.calls))
 
     def test_rerun_with_nothing_to_change_skips_stacks_without_asking_and_keeps_existing_email(self):
-        account = Account(stacks=['cstuhub-frontend', 'cstuhub-data', 'cstuhub-backend'], no_changes=True)
-        code, text, _ = run_deploy([], account, [PASSWORD, '', ''])
+        account = Account(stacks=['cstuhub-bootstrap', 'cstuhub-frontend', 'cstuhub-data', 'cstuhub-backend'],
+                          no_changes=True)
+        code, text, _ = run_deploy([], account, [PASSWORD, '', '', '', 'n'])
         self.assertEqual(code, 0, text)
         self.assertIn('cstuhub-data: no changes', text)
         backend_params = {p['ParameterKey']: p for p in account.pending[('ap-southeast-1', 'cstuhub-backend')]}
@@ -350,18 +429,18 @@ class DeployTests(unittest.TestCase):
 
     def test_rerun_with_a_different_password_stops_before_any_stack_change(self):
         account = Account()
-        run_deploy([], account, [PASSWORD, EMAIL, '', 'y'])
+        run_deploy([], account, [PASSWORD, EMAIL, '', '', 'y', 'n'])
         before = len(account.calls)
-        code, text, _ = run_deploy([], account, ['another-password-123', '', ''])
+        code, text, _ = run_deploy([], account, ['another-password-123', '', '', ''])
         self.assertNotEqual(code, 0)
         self.assertIn('same password', text)
         self.assertFalse(any(c[1] == 'create-change-set' for c in account.calls[before:]))
 
     def test_rerun_without_typing_a_tu_key_keeps_the_existing_one(self):
         account = Account()
-        run_deploy([], account, [PASSWORD, EMAIL, 'tu-key-value', 'y'])
+        run_deploy([], account, [PASSWORD, EMAIL, '', 'tu-key-value', 'y', 'n'])
         kept = account.secrets['cstuhub/tu']['VersionId']
-        code, text, _ = run_deploy([], account, [PASSWORD, '', ''] + ['y'] * 4)
+        code, text, _ = run_deploy([], account, [PASSWORD, '', '', ''] + ['y'] * 5 + ['n'])
         self.assertEqual(code, 0, text)
         backend = {p['ParameterKey']: p.get('ParameterValue')
                    for p in account.pending[('ap-southeast-1', 'cstuhub-backend')]}
@@ -380,7 +459,7 @@ class DeployTests(unittest.TestCase):
                 return {'Quotas': [{'QuotaName': 'Maximum number of apps', 'Value': 25.0}]}
             return base(account, service, operation, *args, region=region)
 
-        code, text, _ = run_deploy([], answer, [PASSWORD, EMAIL, '', 'y'])
+        code, text, _ = run_deploy([], answer, [PASSWORD, EMAIL, '', '', 'y', 'n'])
         self.assertNotEqual(code, 0)
         self.assertIn('Service Quotas', text)
         self.assertEqual(writes(account), [])
@@ -558,6 +637,27 @@ class TemplateParityTests(unittest.TestCase):
         self.assertIn('WebAclArn', sections['Outputs'])
         _, frontend_sections = parse_cfn_sections('infra/account/frontend.yaml')
         self.assertIn('AppArn', frontend_sections['Outputs'])
+
+    def test_bootstrap_template_creates_repo_scoped_github_oidc_role_and_workflow_uses_variables(self):
+        self.assertTrue((ROOT / 'infra/account/bootstrap.yaml').is_file(), 'infra/account/bootstrap.yaml missing')
+        text, sections = parse_cfn_sections('infra/account/bootstrap.yaml')
+        self.assertIn('GitHubOidcProvider', sections['Resources'])
+        self.assertIn('GitHubDeployRole', sections['Resources'])
+        role = sections['Resources']['GitHubDeployRole']
+        self.assertIn('repo:${GitHubRepo}:ref:refs/heads/main', role)
+        self.assertIn('CSTUHubGitHubAuthDeployRole', role)
+        self.assertIn('lambda:UpdateFunctionCode', role)
+        self.assertNotIn('lambda:UpdateFunctionConfiguration', role)
+        workflow = (ROOT / '.github/workflows/lambda-deploy.yml').read_text()
+        self.assertNotIn('781485979426', workflow)
+        self.assertNotIn('CSTUHubGitHubAuthDeployRole', workflow)
+        self.assertIn('vars.AWS_DEPLOY_ACCOUNT_ID', workflow)
+        self.assertIn('vars.AWS_DEPLOY_ROLE_NAME', workflow)
+        self.assertIn('vars.AWS_REGION', workflow)
+        _, frontend_sections = parse_cfn_sections('infra/account/frontend.yaml')
+        self.assertIn('GitHubRepo', frontend_sections['Parameters'])
+        self.assertIn('GitHubToken', frontend_sections['Parameters'])
+        self.assertIn('NoEcho: true', frontend_sections['Parameters']['GitHubToken'])
 
 
 if __name__ == '__main__':
