@@ -76,3 +76,35 @@ cd Cs361-Group1-Project7
 - **ห้ามแตะ production เดิม (`CSTUHub-*` ในบัญชี `781485979426`):** ห้ามรัน `./scripts/aws/deploy` ด้วย prefix ค่าเริ่มต้น (`cstuhub`) ในบัญชี production ปัจจุบันเด็ดขาด หากต้องทดสอบในบัญชีเดิมให้ขออนุญาตทีมก่อนและใช้ `--prefix` ชื่อทดสอบเสมอ
 - **ห้าม commit ค่าลับ, token, อีเมลจริง หรือข้อมูล PII ของนักศึกษา** ลงใน repo, log หรือภาพหลักฐาน
 - **ห้ามลดมาตรฐานความปลอดภัยเดิม:** คง RBAC/scope, CSRF, `Cache-Control: private, no-store` บน `/api/auth/session` และ `/api/*`, DynamoDB PITR + Deletion Protection และ S3 Block Public Access ไว้ครบทุกบัญชีใหม่
+
+---
+
+## ย้ายข้อมูลและไฟล์เอกสารข้ามบัญชี AWS (`#343`)
+
+ใช้คู่กับ `./scripts/aws/deploy` เมื่อต้องการย้ายข้อมูล `Users`, `IdentityLinks`, `Partner`, `Business` และไฟล์เอกสาร (ไม่รวม `documents/staging/`, `Sessions` และ `LoginRate`) จากบัญชีเก่าไปบัญชีใหม่
+
+### กรณี A: บัญชีเก่ายังเปิดอยู่ (คัดลอกตรงข้ามบัญชี)
+
+```bash
+./scripts/aws/backup copy \
+  --source-account <old-12-digits> --dest-account <new-12-digits> \
+  --source-profile <old-profile> --dest-profile <new-profile> --dry-run
+
+./scripts/aws/backup copy \
+  --source-account <old-12-digits> --dest-account <new-12-digits> \
+  --source-profile <old-profile> --dest-profile <new-profile>
+```
+
+### กรณี B: บัญชีเก่าจะปิดก่อนมีบัญชีใหม่ (ไฟล์ backup เข้ารหัส)
+
+```bash
+# 1. บนบัญชีเก่า (เช่น AWS CloudShell): ส่งออกไปนอก repo เสมอ แล้วดาวน์โหลดเก็บไว้
+./scripts/aws/backup export --out ~/cstuhub-backup.enc
+
+# 2. หลังสร้างระบบเปล่าในบัญชีใหม่ด้วย ./scripts/aws/deploy แล้ว:
+./scripts/aws/backup restore --in ~/cstuhub-backup.enc --account <new-12-digits>
+```
+
+- ทั้งสองโหมดตรวจจำนวนรายการใน DynamoDB และ SHA-256 checksum ของไฟล์ S3 หลัง restore โดยอัตโนมัติ
+- **ห้ามเก็บไฟล์ backup ใน repo** (คำสั่งปฏิเสธ path ภายใน repo ทันที เพราะ repo เป็น public และข้อมูลมี PII)
+- ไฟล์ backup เข้ารหัสด้วย AES-256-CBC (PBKDF2 200,000 iterations) และตรวจ HMAC-SHA256 ก่อนถอดรหัส รหัสผ่านต้องกรอกเองที่ prompt แบบซ่อนเท่านั้น (AI ห้ามกรอกแทน)
