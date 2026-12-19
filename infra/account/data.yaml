@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: CSTUHub data resources (DynamoDB tables and the private document bucket)
+Description: CSTUHub data resources (DynamoDB tables, private document bucket and ready-document backup)
 
 Parameters:
   Prefix:
@@ -23,6 +23,7 @@ Resources:
     Properties:
       TableName: !If [IsProduction, CSTUHub-Users, !Sub '${Prefix}-Users']
       BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -39,6 +40,7 @@ Resources:
     Properties:
       TableName: !If [IsProduction, CSTUHub-IdentityLinks, !Sub '${Prefix}-IdentityLinks']
       BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
       AttributeDefinitions:
         - AttributeName: subjectKey
           AttributeType: S
@@ -53,12 +55,15 @@ Resources:
     Properties:
       TableName: !If [IsProduction, CSTUHub-Sessions, !Sub '${Prefix}-Sessions']
       BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
       AttributeDefinitions:
         - AttributeName: tokenHash
           AttributeType: S
       KeySchema:
         - AttributeName: tokenHash
           KeyType: HASH
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       TimeToLiveSpecification:
         AttributeName: ttl
         Enabled: true
@@ -68,12 +73,15 @@ Resources:
     Properties:
       TableName: !If [IsProduction, CSTUHub-LoginRate, !Sub '${Prefix}-LoginRate']
       BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
       AttributeDefinitions:
         - AttributeName: key
           AttributeType: S
       KeySchema:
         - AttributeName: key
           KeyType: HASH
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       TimeToLiveSpecification:
         AttributeName: expiresAt
         Enabled: true
@@ -85,6 +93,7 @@ Resources:
     Properties:
       TableName: !If [IsProduction, CSTUHub-Partner, !Sub '${Prefix}-Partner']
       BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -105,6 +114,7 @@ Resources:
     Properties:
       TableName: !If [IsProduction, CSTUHub-Business, !Sub '${Prefix}-Business']
       BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -127,6 +137,84 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: ttl
         Enabled: true
+
+  DocumentsBackup:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub '${Prefix}-documents-backup-${AWS::AccountId}-${AWS::Region}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  DocumentsBackupPolicy:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      Bucket: !Ref DocumentsBackup
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: CSTUHubDenyInsecureTransportBackup
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt DocumentsBackup.Arn
+              - !Sub '${DocumentsBackup.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+                aws:PrincipalIsAWSService: 'false'
+
+  DocumentsReplicationRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: s3.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: ReadyDocumentsBackupReplication
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetReplicationConfiguration
+                  - s3:ListBucket
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${Prefix}-private-documents-${AWS::AccountId}-${AWS::Region}'
+              - Effect: Allow
+                Action:
+                  - s3:GetObjectVersionForReplication
+                  - s3:GetObjectVersionAcl
+                  - s3:GetObjectVersionTagging
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${Prefix}-private-documents-${AWS::AccountId}-${AWS::Region}/documents/ready/*'
+              - Effect: Allow
+                Action:
+                  - s3:ReplicateObject
+                  - s3:ReplicateDelete
+                  - s3:ReplicateTags
+                Resource: !Sub '${DocumentsBackup.Arn}/documents/ready/*'
 
   Documents:
     Type: AWS::S3::Bucket
@@ -173,6 +261,18 @@ Resources:
               NoncurrentDays: 90
             AbortIncompleteMultipartUpload:
               DaysAfterInitiation: 1
+      ReplicationConfiguration:
+        Role: !GetAtt DocumentsReplicationRole.Arn
+        Rules:
+          - Id: CSTUHubReadyDocumentsBackup
+            Status: Enabled
+            Priority: 1
+            Filter:
+              Prefix: documents/ready/
+            DeleteMarkerReplication:
+              Status: Disabled
+            Destination:
+              Bucket: !GetAtt DocumentsBackup.Arn
 
   DocumentsPolicy:
     Type: AWS::S3::BucketPolicy
@@ -224,3 +324,7 @@ Outputs:
     Value: !Ref Documents
     Export:
       Name: !Sub '${AWS::StackName}-DocumentsBucket'
+  DocumentsBackupBucket:
+    Value: !Ref DocumentsBackup
+    Export:
+      Name: !Sub '${AWS::StackName}-DocumentsBackupBucket'

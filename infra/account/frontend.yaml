@@ -80,6 +80,8 @@ Resources:
 Outputs:
   AppId:
     Value: !GetAtt HostingApp.AppId
+  AppArn:
+    Value: !GetAtt HostingApp.Arn
   Origin:
     Value: !Sub 'https://main.${HostingApp.DefaultDomain}'
   ArtifactBucket:
