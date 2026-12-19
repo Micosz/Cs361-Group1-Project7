@@ -1,0 +1,96 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: CSTUHub CloudFront WAF Web ACL (us-east-1) with MoU proposal file upload exception
+
+Parameters:
+  Prefix:
+    Type: String
+    Default: cstuhub
+    AllowedPattern: '[a-z][a-z0-9-]{1,15}[a-z0-9]'
+    ConstraintDescription: 3 to 17 lowercase letters, digits or hyphens. cstuhub gives the production names.
+
+Conditions:
+  IsProduction: !Equals [!Ref Prefix, cstuhub]
+
+Resources:
+  WebAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: !If [IsProduction, CSTUHub-Singapore-Firewall, !Sub '${Prefix}-Firewall']
+      Scope: CLOUDFRONT
+      Description: CSTUHub CloudFront WAF protection with scoped MoU proposal upload exception
+      DefaultAction:
+        Allow: {}
+      VisibilityConfig:
+        SampledRequestsEnabled: true
+        CloudWatchMetricsEnabled: true
+        MetricName: !If [IsProduction, CSTUHub-Singapore-Firewall, !Sub '${Prefix}-Firewall']
+      Rules:
+        - Name: AWS-AWSManagedRulesAmazonIpReputationList
+          Priority: 0
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesAmazonIpReputationList
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: AWS-AWSManagedRulesAmazonIpReputationList
+        - Name: AWS-AWSManagedRulesCommonRuleSet
+          Priority: 1
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+              RuleActionOverrides:
+                - Name: SizeRestrictions_BODY
+                  ActionToUse:
+                    Count: {}
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: AWS-AWSManagedRulesCommonRuleSet
+        - Name: AWS-AWSManagedRulesKnownBadInputsRuleSet
+          Priority: 2
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesKnownBadInputsRuleSet
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: AWS-AWSManagedRulesKnownBadInputsRuleSet
+        - Name: Block-Large-Body-Except-Proposal-Files
+          Priority: 3
+          Action:
+            Block: {}
+          Statement:
+            AndStatement:
+              Statements:
+                - LabelMatchStatement:
+                    Scope: LABEL
+                    Key: awswaf:managed:aws:core-rule-set:SizeRestrictions_Body
+                - NotStatement:
+                    Statement:
+                      RegexMatchStatement:
+                        RegexString: '^/api/proposals/proposal-[a-f0-9]{64}/files/(draft|support|evidence)$'
+                        FieldToMatch:
+                          UriPath: {}
+                        TextTransformations:
+                          - Priority: 0
+                            Type: NONE
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: Block-Large-Body-Except-Proposal-Files
+
+Outputs:
+  WebAclArn:
+    Value: !GetAtt WebAcl.Arn
+  WebAclId:
+    Value: !GetAtt WebAcl.Id

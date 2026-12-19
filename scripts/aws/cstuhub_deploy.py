@@ -1,7 +1,8 @@
 """Deploy CSTU Hub (structure and code, no data) into an AWS account, e.g. from AWS CloudShell.
 
   scripts/aws/deploy                      deploy or update (asks once, then runs to the end)
-  scripts/aws/deploy --dry-run            show the plan only, no AWS calls
+  scripts/aws/deploy --waf                also create CloudFront WAF in us-east-1 and attach to Amplify
+  scripts/aws/deploy --dry-run [--waf]    show the plan only, no AWS calls
   scripts/aws/deploy --set-tu-key         add or replace the TU API key later
   scripts/aws/deploy --prefix t1 --cleanup-test   delete a test deployment (never the production names)
 
@@ -29,7 +30,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PREFIX = 'cstuhub'
 DEFAULT_REGION = 'ap-southeast-1'
+WAF_REGION = 'us-east-1'  # AWS requires CLOUDFRONT-scoped WAF Web ACLs in us-east-1
 PREFIX_PATTERN = r'[a-z][a-z0-9-]{1,15}[a-z0-9]'  # 3-17: bucket names stay within 63 characters
+EMAIL_PATTERN = r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 STUDENT_SCOPE = 'cs-program'
 FUNCTIONS = ('CSTUHubAuth', 'tuAuthLogin', 'fetchPartnersData', 'getPublicPartners')
 TABLES = ('Users', 'IdentityLinks', 'Sessions', 'LoginRate', 'Partner', 'Business')
@@ -89,11 +92,17 @@ class Names:
     def __init__(self, prefix, account='<account>', region=DEFAULT_REGION):
         self.prefix, self.account, self.region = prefix, account, region
         self.production = prefix == DEFAULT_PREFIX
-        self.frontend, self.data, self.backend = (f'{prefix}-{part}' for part in ('frontend', 'data', 'backend'))
+        self.frontend, self.data, self.backend, self.waf = (
+            f'{prefix}-{part}' for part in ('frontend', 'data', 'backend', 'waf'))
         self.stacks = (self.frontend, self.data, self.backend)
         self.auth_secret, self.tu_secret = f'{prefix}/auth', f'{prefix}/tu'
         self.artifacts = f'{prefix}-artifacts-{account}-{region}'
         self.documents = f'{prefix}-private-documents-{account}-{region}'
+        self.documents_backup = f'{prefix}-documents-backup-{account}-{region}'
+        self.web_acl = 'CSTUHub-Singapore-Firewall' if self.production else f'{prefix}-Firewall'
+        self.alerts_topic = 'CSTUHub-System-Alerts' if self.production else f'{prefix}-System-Alerts'
+        self.dashboard = 'CSTUHub-System-Monitoring-Singapore' if self.production else f'{prefix}-System-Monitoring'
+        self.budget = 'CSTUHub-Monthly-Budget' if self.production else f'{prefix}-Monthly-Budget'
 
     def table(self, name):
         return f'CSTUHub-{name}' if self.production else f'{self.prefix}-{name}'
@@ -102,20 +111,31 @@ class Names:
         return name if self.production else f'{self.prefix}-{name}'
 
 
-def plan(names, commit='<HEAD>'):
+def plan(names, commit='<HEAD>', waf=False):
     """Ordered steps of a deploy. Pure: used by --dry-run and printed before confirmation."""
-    return [
+    steps = [
         ('stack', names.frontend, 'Amplify app + Lambda artifact bucket ' + names.artifacts),
-        ('stack', names.data, 'DynamoDB ' + ', '.join(names.table(t) for t in TABLES)
-         + ' + S3 ' + names.documents),
+        ('stack', names.data, 'DynamoDB (PITR + deletion protection) '
+         + ', '.join(names.table(t) for t in TABLES)
+         + f' + S3 {names.documents} -> ready backup {names.documents_backup}'),
         ('secret', names.auth_secret, 'CSRF / identity secrets + course test accounts'),
         ('accounts', names.table('Users'), 'course test accounts: ' + ', '.join(a for a, _ in ACCOUNTS)),
         ('package', commit, 'Lambda ' + ', '.join(names.function(f) for f in FUNCTIONS)),
-        ('stack', names.backend, 'Lambda x4 + HTTP API'),
+        ('stack', names.backend, f'Lambda x4 (90d logs) + HTTP API (50 rps / 100 burst) + 10 alarms -> SNS '
+         f'{names.alerts_topic} + dashboard {names.dashboard} + AWS Budget {names.budget}'),
         ('stack', names.frontend, 'Amplify /api rewrites -> HTTP API'),
+    ]
+    if waf:
+        steps += [
+            ('stack', f'{names.waf} ({WAF_REGION})',
+             f'CloudFront WAF {names.web_acl} (with MoU proposal upload exception)'),
+            ('waf', names.frontend, f'associate {names.web_acl} with Amplify app'),
+        ]
+    steps += [
         ('website', names.frontend, 'npm run build -> Amplify ZIP deploy'),
         ('smoke', names.frontend, 'catalog, login/session/logout, 403 / 200 on Overview'),
     ]
+    return steps
 
 
 def show_plan(steps, names, out):
@@ -126,10 +146,11 @@ def show_plan(steps, names, out):
 
 # ---------------------------------------------------------------- CloudFormation
 
-def stack(aws, names, name):
+def stack(aws, names, name, region=None):
     """The stack's description, or None when it does not exist (deleted stacks count as absent)."""
+    target_region = region or names.region
     try:
-        found = aws('cloudformation', 'describe-stacks', '--stack-name', name, region=names.region)['Stacks'][0]
+        found = aws('cloudformation', 'describe-stacks', '--stack-name', name, region=target_region)['Stacks'][0]
     except AwsError as error:
         if error.code == 'ValidationError':
             return None
@@ -141,40 +162,42 @@ def outputs(found):
     return {row['OutputKey']: row['OutputValue'] for row in (found or {}).get('Outputs', [])}
 
 
-def wait_stack(aws, names, name):
+def wait_stack(aws, names, name, region=None):
+    target_region = region or names.region
     while True:
-        found = stack(aws, names, name)
+        found = stack(aws, names, name, region=target_region)
         status = found['StackStatus']
         if not status.endswith('_IN_PROGRESS'):
             if status in ('CREATE_COMPLETE', 'UPDATE_COMPLETE'):
                 return found
-            raise Stop(f'Stack {name} ended in {status}. Open CloudFormation > {name} > Events for the reason, '
-                       'fix it, then run the same command again.')
+            raise Stop(f'Stack {name} ({target_region}) ended in {status}. Open CloudFormation > {name} > Events '
+                       'for the reason, fix it, then run the same command again.')
         sleep(10)
 
 
-def apply_stack(aws, names, name, template, parameters, confirm_each, ask, out, previous_template=False):
+def apply_stack(aws, names, name, template, parameters, confirm_each, ask, out, previous_template=False, region=None):
     """Create or update one stack through a reviewed change set; return its outputs."""
-    current = stack(aws, names, name)
+    target_region = region or names.region
+    current = stack(aws, names, name, region=target_region)
     if current and current['StackStatus'] == 'ROLLBACK_COMPLETE':
-        raise Stop(f'Stack {name} failed to create earlier (ROLLBACK_COMPLETE). Delete it in CloudFormation, '
-                   'then run the same command again.')
+        raise Stop(f'Stack {name} ({target_region}) failed to create earlier (ROLLBACK_COMPLETE). '
+                   'Delete it in CloudFormation, then run the same command again.')
     change_set = f'deploy-{int(time.time())}'
     body = ['--use-previous-template'] if previous_template else ['--template-body', f'file://{ROOT / template}']
     aws('cloudformation', 'create-change-set', '--stack-name', name, '--change-set-name', change_set,
         '--change-set-type', 'UPDATE' if current else 'CREATE', *body,
         '--parameters', json.dumps([dict(ParameterKey=k, **({'UsePreviousValue': True} if v is None else
                                                              {'ParameterValue': v})) for k, v in parameters.items()]),
-        '--capabilities', 'CAPABILITY_IAM', region=names.region)
+        '--capabilities', 'CAPABILITY_IAM', region=target_region)
     while True:
         described = aws('cloudformation', 'describe-change-set', '--stack-name', name,
-                        '--change-set-name', change_set, region=names.region)
+                        '--change-set-name', change_set, region=target_region)
         if described['Status'] not in ('CREATE_PENDING', 'CREATE_IN_PROGRESS'):
             break
         sleep(3)
     if described['Status'] == 'FAILED':
         aws('cloudformation', 'delete-change-set', '--stack-name', name, '--change-set-name', change_set,
-            region=names.region)
+            region=target_region)
         if any(text in described.get('StatusReason', '') for text in NO_CHANGES):
             out(f'  {name}: no changes')
             return outputs(current)
@@ -185,7 +208,7 @@ def apply_stack(aws, names, name, template, parameters, confirm_each, ask, out, 
         token = described.get('NextToken')
         while token:
             more = aws('cloudformation', 'describe-change-set', '--stack-name', name, '--change-set-name', change_set,
-                       '--next-token', token, region=names.region)
+                       '--next-token', token, region=target_region)
             changes += more.get('Changes', [])
             token = more.get('NextToken')
         out(f'    {len(changes)} change(s)')
@@ -195,12 +218,26 @@ def apply_stack(aws, names, name, template, parameters, confirm_each, ask, out, 
                 f' replacement={row.get("Replacement", "-")}')
         if ask(f'Apply these changes to {name}? [y/N] ').strip().lower() != 'y':
             aws('cloudformation', 'delete-change-set', '--stack-name', name, '--change-set-name', change_set,
-                region=names.region)
+                region=target_region)
             raise Stop(f'Stopped before changing {name}. Nothing else was changed after this point.')
     aws('cloudformation', 'execute-change-set', '--stack-name', name, '--change-set-name', change_set,
-        region=names.region)
+        region=target_region)
     out(f'  {name}: applying ...')
-    return outputs(wait_stack(aws, names, name))
+    return outputs(wait_stack(aws, names, name, region=target_region))
+
+
+def associate_waf(aws, web_acl_arn, app_arn, out):
+    """Attach the global CloudFront Web ACL in us-east-1 to the Amplify Hosting app."""
+    for attempt in range(6):
+        try:
+            aws('wafv2', 'associate-web-acl', '--web-acl-arn', web_acl_arn, '--resource-arn', app_arn,
+                region=WAF_REGION)
+            out('  WAF: associated with Amplify app')
+            return
+        except AwsError as error:
+            if error.code != 'WAFUnavailableEntityException' or attempt == 5:
+                raise
+            sleep(5)
 
 
 # ---------------------------------------------------------------- secrets and course accounts
@@ -493,23 +530,47 @@ def ask_password(ask):
     return password
 
 
+def ask_alert_email(ask, has_existing):
+    prompt = ('Alert email for alarms and AWS Budget (Enter to keep current): '
+              if has_existing else 'Alert email for alarms and AWS Budget: ')
+    email = ask(prompt).strip()
+    if not email and has_existing:
+        return None
+    if not email or len(email) > 254 or not re.fullmatch(EMAIL_PATTERN, email):
+        raise Stop('Enter a valid alert email address (for example team@example.com) for alarm and AWS Budget '
+                   'notifications.')
+    return email
+
+
 def deploy(aws, names, args, ask, out, tools):
-    existing = [name for name in names.stacks if stack(aws, names, name)]
+    existing_backend = None
+    existing = []
+    for name in names.stacks:
+        found = stack(aws, names, name)
+        if found:
+            existing.append(name)
+            if name == names.backend:
+                existing_backend = found
+    if args.waf and stack(aws, names, names.waf, region=WAF_REGION):
+        existing.append(f'{names.waf} ({WAF_REGION})')
     if existing and args.yes:
         raise Stop(f'{", ".join(existing)} already exist in this account, so --yes is refused. '
                    'Run without --yes to review each change.')
     check_ready(aws, names, existing)
+    has_existing_email = any(p.get('ParameterKey') == 'AlertEmail' and p.get('ParameterValue')
+                             for p in (existing_backend or {}).get('Parameters', []))
     password = ask_password(ask)
+    alert_email = ask_alert_email(ask, has_existing_email)
     tu_key = ask('TU API key (hidden, Enter to keep the current one or skip): ', secret=True).strip()
     existing_auth = check_password(aws, names, password)
-    show_plan(plan(names), names, out)
+    show_plan(plan(names, waf=args.waf), names, out)
     if existing:
         out('This account already has this deployment: each stack change will be shown and confirmed.')
     elif not args.yes and ask('Create everything above? [y/N] ').strip().lower() != 'y':
         raise Stop('Stopped. Nothing was changed.')
     confirm_each = bool(existing)
-    run = lambda name, template, parameters: apply_stack(aws, names, name, template, parameters, confirm_each,
-                                                         ask, out)
+    run = lambda name, template, parameters, region=None: apply_stack(
+        aws, names, name, template, parameters, confirm_each, ask, out, region=region)
 
     commit = tools.commit()
     frontend = run(names.frontend, 'infra/account/frontend.yaml', dict(Prefix=names.prefix, ConnectBackend='false'))
@@ -532,18 +593,26 @@ def deploy(aws, names, args, ask, out, tools):
         AuthZipVersion=versions['CSTUHubAuth'], TuZipVersion=versions['tuAuthLogin'],
         FetchZipVersion=versions['fetchPartnersData'], PublicZipVersion=versions['getPublicPartners'],
         AuthSecretVersion=auth_version, TuSecretVersion=tu_version, CourseTestEnabled='true',
-        StudentScopeId=STUDENT_SCOPE))
+        StudentScopeId=STUDENT_SCOPE, AlertEmail=alert_email))
     frontend = run(names.frontend, 'infra/account/frontend.yaml', dict(Prefix=names.prefix, ConnectBackend='true'))
+    if args.waf:
+        waf = run(names.waf, 'infra/account/waf.yaml', dict(Prefix=names.prefix), region=WAF_REGION)
+        associate_waf(aws, waf['WebAclArn'], frontend['AppArn'], out)
     publish_site(aws, names, tools, frontend['AppId'], out)
     tools.smoke(frontend['Origin'], password, out, bool(tu_version))
     out('')
     out('Done.')
     out(f'  Website: {frontend["Origin"]}')
     out(f'  API:     {backend["ApiEndpoint"]}')
+    if args.waf:
+        out(f'  WAF:     {names.web_acl} ({WAF_REGION}) attached to Amplify app')
     out('  Sign in with studenta, studentb, coordinatora, coordinatorb, staff, executive or employee '
         'and the password you entered.')
-    out('  Still manual: ' + ('' if tu_version else 'add the TU key later with --set-tu-key; ')
-        + 'update the Live Demo link in README.md.')
+    manual = ['confirm the SNS subscription email sent to your alert address so alarm notifications arrive']
+    if not tu_version:
+        manual.append('add the TU key later with --set-tu-key')
+    manual.append('update the Live Demo link in README.md')
+    out('  Still manual: ' + '; '.join(manual) + '.')
     return 0
 
 
@@ -579,27 +648,53 @@ def empty_bucket(aws, names, bucket):
             region=names.region)
 
 
+def disable_deletion_protection(aws, names):
+    """Turn off DynamoDB deletion protection on all 6 tables of a test prefix before deleting them."""
+    if names.production:
+        raise Stop('Refusing to disable deletion protection on the production prefix.')
+    for table in TABLES:
+        try:
+            aws('dynamodb', 'update-table', '--table-name', names.table(table),
+                '--no-deletion-protection-enabled', region=names.region)
+        except AwsError as error:
+            if error.code != 'ResourceNotFoundException':
+                raise
+
+
 def cleanup_test(aws, names, args, ask, out):
     """Delete a test deployment, including what its stacks retain. Refuses the production names."""
     if names.production:
         raise Stop('--cleanup-test never deletes the default (production) prefix.')
     out(f'This permanently deletes the "{names.prefix}" test deployment in account {names.account}: stacks '
-        f'{", ".join(names.stacks)}, tables {", ".join(names.table(t) for t in RETAINED_TABLES)}, buckets '
-        f'{names.documents} and {names.artifacts}, secrets {names.auth_secret} and {names.tu_secret}.')
+        f'{", ".join(names.stacks)} and {names.waf} ({WAF_REGION}), tables '
+        f'{", ".join(names.table(t) for t in TABLES)}, buckets {names.documents}, {names.documents_backup} and '
+        f'{names.artifacts}, secrets {names.auth_secret} and {names.tu_secret}.')
     if ask(f'Type the prefix "{names.prefix}" to confirm: ').strip() != names.prefix:
         raise Stop('Prefix did not match. Nothing was deleted.')
-    for name in (names.frontend, names.backend, names.data):  # frontend imports backend; backend imports data
-        if stack(aws, names, name):
-            aws('cloudformation', 'delete-stack', '--stack-name', name, region=names.region)
+    # Delete frontend first (releases Amplify WAF association), then WAF (us-east-1), backend, then unlock + data.
+    targets = [
+        (names.frontend, names.region),
+        (names.waf, WAF_REGION),
+        (names.backend, names.region),
+        (names.data, names.region),
+    ]
+    for name, target_region in targets:
+        if name == names.data:
+            disable_deletion_protection(aws, names)
+        if stack(aws, names, name, region=target_region):
+            aws('cloudformation', 'delete-stack', '--stack-name', name, region=target_region)
             while True:
-                found = stack(aws, names, name)
+                found = stack(aws, names, name, region=target_region)
                 if not found:
                     break
                 if found['StackStatus'] == 'DELETE_FAILED':
-                    raise Stop(f'Deleting {name} failed (DELETE_FAILED). See CloudFormation > {name} > Events, '
-                               'fix the cause, then run --cleanup-test again.')
+                    raise Stop(f'Deleting {name} ({target_region}) failed (DELETE_FAILED). '
+                               f'See CloudFormation > {name} > Events, fix the cause, then run --cleanup-test again.')
                 sleep(10)
             out(f'  deleted stack {name}')
+        elif name == names.data:
+            # Even if the data stack was already deleted earlier, make sure retained tables can be deleted below.
+            pass
     for table in RETAINED_TABLES:
         try:
             aws('dynamodb', 'delete-table', '--table-name', names.table(table), region=names.region)
@@ -607,7 +702,7 @@ def cleanup_test(aws, names, args, ask, out):
         except AwsError as error:
             if error.code != 'ResourceNotFoundException':
                 raise
-    for bucket in (names.documents, names.artifacts):
+    for bucket in (names.documents, names.documents_backup, names.artifacts):
         if empty_bucket(aws, names, bucket):
             aws('s3api', 'delete-bucket', '--bucket', bucket, region=names.region)
             out(f'  deleted bucket {bucket}')
@@ -630,6 +725,8 @@ def parser():
     result.add_argument('--prefix', default=DEFAULT_PREFIX,
                         help='Lowercase name prefix. The default gives the production resource names.')
     result.add_argument('--account', help='Expected 12-digit account; stop if signed in elsewhere.')
+    result.add_argument('--waf', action='store_true',
+                        help='Also deploy CloudFront WAF in us-east-1 and attach it to Amplify (outside Free tier).')
     result.add_argument('--yes', action='store_true',
                         help='Skip the one confirmation. Refused if this deployment already exists.')
     action = result.add_mutually_exclusive_group()
@@ -653,7 +750,7 @@ def main(argv=None, aws=None, ask=None, out=print, tools=None):
         return 2
     if args.dry_run:
         names = Names(args.prefix, args.account or '<account>', args.region)
-        show_plan(plan(names), names, out)
+        show_plan(plan(names, waf=args.waf), names, out)
         out('Dry run: no AWS calls were made.')
         return 0
     aws, ask, tools = aws or cli, ask or terminal_ask, tools or Tools()

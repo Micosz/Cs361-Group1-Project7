@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: CSTUHub Lambda functions and HTTP API
+Description: CSTUHub Lambda functions, HTTP API, CloudWatch monitoring and AWS Budget
 
 Parameters:
   Prefix:
@@ -49,9 +49,22 @@ Parameters:
     AllowedValues: ['false', 'true']
   ApiRateLimit:
     Type: Number
+    Default: 50
+    MinValue: 1
+    MaxValue: 500
+  AlertEmail:
+    Type: String
+    Default: ''
+    NoEcho: true
+    MaxLength: 254
+    AllowedPattern: '(|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})'
+    Description: Email address receiving CloudWatch alarm notifications (SNS) and AWS Budget alerts.
+  BudgetLimitUsd:
+    Type: Number
     Default: 10
     MinValue: 1
-    MaxValue: 20
+    MaxValue: 1000
+    Description: Monthly cost budget threshold in USD for email notifications.
   FeedbackSummaryModelId:
     Type: String
     Default: ''
@@ -63,6 +76,7 @@ Conditions:
   HasTuKey: !Not [!Equals [!Ref TuSecretVersion, '']]
   UseCourseAccounts: !Equals [!Ref CourseTestEnabled, 'true']
   UseFeedbackSummary: !Not [!Equals [!Ref FeedbackSummaryModelId, '']]
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
 
 Resources:
   LogPolicy:
@@ -345,7 +359,7 @@ Resources:
       StageName: default
       AutoDeploy: true
       DefaultRouteSettings:
-        ThrottlingBurstLimit: 20
+        ThrottlingBurstLimit: 100
         ThrottlingRateLimit: !Ref ApiRateLimit
 
   AuthIntegration:
@@ -425,6 +439,286 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/tuAuthLogin'
 
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !If [IsProduction, CSTUHub-System-Alerts, !Sub '${Prefix}-System-Alerts']
+
+  AlertsEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  Api5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !If [IsProduction, CSTUHub-API-5xx, !Sub '${Prefix}-API-5xx']
+      AlarmDescription: HTTP API returned at least 3 5xx responses within 5 minutes
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref HttpApi
+        - Name: Stage
+          Value: !Ref DefaultStage
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  ApiSlowResponsesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !If [IsProduction, CSTUHub-API-SlowResponses, !Sub '${Prefix}-API-SlowResponses']
+      AlarmDescription: HTTP API latency reached at least 5000 ms for 3 consecutive 5-minute periods
+      Namespace: AWS/ApiGateway
+      MetricName: Latency
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref HttpApi
+        - Name: Stage
+          Value: !Ref DefaultStage
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      Threshold: 5000
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  AuthErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !If [IsProduction, CSTUHub-CSTUHubAuth-Errors, !Sub '${Prefix}-CSTUHubAuth-Errors']
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref AuthFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  AuthThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !If [IsProduction, CSTUHub-CSTUHubAuth-Throttles, !Sub '${Prefix}-CSTUHubAuth-Throttles']
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref AuthFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  TuErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !If [IsProduction, CSTUHub-tuAuthLogin-Errors, !Sub '${Prefix}-tuAuthLogin-Errors']
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref TuFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  TuThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !If [IsProduction, CSTUHub-tuAuthLogin-Throttles, !Sub '${Prefix}-tuAuthLogin-Throttles']
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref TuFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  FetchErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !If [IsProduction, CSTUHub-fetchPartnersData-Errors, !Sub '${Prefix}-fetchPartnersData-Errors']
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FetchFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  FetchThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !If [IsProduction, CSTUHub-fetchPartnersData-Throttles, !Sub '${Prefix}-fetchPartnersData-Throttles']
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FetchFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  PublicErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !If [IsProduction, CSTUHub-getPublicPartners-Errors, !Sub '${Prefix}-getPublicPartners-Errors']
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref PublicFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  PublicThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !If [IsProduction, CSTUHub-getPublicPartners-Throttles, !Sub '${Prefix}-getPublicPartners-Throttles']
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref PublicFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  MonitoringDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !If [IsProduction, CSTUHub-System-Monitoring-Singapore, !Sub '${Prefix}-System-Monitoring']
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "metric",
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "HTTP API Requests, Errors and Latency",
+                "region": "${AWS::Region}",
+                "period": 300,
+                "metrics": [
+                  ["AWS/ApiGateway", "Count", "ApiId", "${HttpApi}", "Stage", "${DefaultStage}", {"stat": "Sum"}],
+                  [".", "4xx", ".", ".", ".", ".", {"stat": "Sum"}],
+                  [".", "5xx", ".", ".", ".", ".", {"stat": "Sum"}],
+                  [".", "Latency", ".", ".", ".", ".", {"stat": "Maximum", "yAxis": "right"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12,
+              "y": 0,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Lambda Errors and Throttles",
+                "region": "${AWS::Region}",
+                "period": 300,
+                "stat": "Sum",
+                "metrics": [
+                  ["AWS/Lambda", "Errors", "FunctionName", "${AuthFunction}"],
+                  [".", "Throttles", ".", "${AuthFunction}"],
+                  [".", "Errors", ".", "${TuFunction}"],
+                  [".", "Throttles", ".", "${TuFunction}"],
+                  [".", "Errors", ".", "${FetchFunction}"],
+                  [".", "Throttles", ".", "${FetchFunction}"],
+                  [".", "Errors", ".", "${PublicFunction}"],
+                  [".", "Throttles", ".", "${PublicFunction}"]
+                ]
+              }
+            }
+          ]
+        }
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !If [IsProduction, CSTUHub-Monthly-Budget, !Sub '${Prefix}-Monthly-Budget']
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref BudgetLimitUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
 Outputs:
   ApiEndpoint:
     Value: !Sub '${HttpApi.ApiEndpoint}/${DefaultStage}'
@@ -432,3 +726,5 @@ Outputs:
       Name: !Sub '${AWS::StackName}-ApiEndpoint'
   PublicFunctionName:
     Value: !Ref PublicFunction
+  AlertsTopicArn:
+    Value: !Ref AlertsTopic
