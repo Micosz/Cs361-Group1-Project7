@@ -634,9 +634,11 @@ def ask_alert_email(ask, has_existing):
     return email
 
 
-def ask_github_token(ask, repo, out):
+def ask_github_token(ask, repo, out, has_existing=False):
     if not repo:
         return ''
+    if has_existing:
+        return ask(f'GitHub token for {repo} (hidden, Enter to keep current GitHub link): ', secret=True).strip()
     out(f'GitHub integration ({repo}) — optional Fine-grained personal access token:')
     out('  1. GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token')
     out(f'  2. Repository access: Only select repositories -> {repo}')
@@ -647,6 +649,7 @@ def ask_github_token(ask, repo, out):
 
 def deploy(aws, names, args, ask, out, tools):
     existing_backend = None
+    existing_frontend = None
     existing = []
     for name in names.stacks:
         found = stack(aws, names, name)
@@ -654,6 +657,8 @@ def deploy(aws, names, args, ask, out, tools):
             existing.append(name)
             if name == names.backend:
                 existing_backend = found
+            if name == names.frontend:
+                existing_frontend = found
     if args.waf and stack(aws, names, names.waf, region=WAF_REGION):
         existing.append(f'{names.waf} ({WAF_REGION})')
     if existing and args.yes:
@@ -663,12 +668,26 @@ def deploy(aws, names, args, ask, out, tools):
     repo = tools.repo()
     has_existing_email = any(p.get('ParameterKey') == 'AlertEmail' and p.get('ParameterValue')
                              for p in (existing_backend or {}).get('Parameters', []))
+    existing_github_repo = next(
+        (p.get('ParameterValue', '') for p in (existing_frontend or {}).get('Parameters', [])
+         if p.get('ParameterKey') == 'GitHubRepo' and p.get('ParameterValue')),
+        '',
+    )
     password = ask_password(ask)
     alert_email = ask_alert_email(ask, has_existing_email)
-    github_token = ask_github_token(ask, repo, out)
+    github_token = ask_github_token(ask, repo, out, has_existing=bool(existing_github_repo))
     tu_key = ask('TU API key (hidden, Enter to keep the current one or skip): ', secret=True).strip()
     existing_auth = check_password(aws, names, password)
-    show_plan(plan(names, waf=args.waf, repo=repo, has_github_token=bool(github_token and repo)), names, out)
+    if github_token and repo:
+        frontend_gh = dict(GitHubRepo=repo, GitHubToken=github_token)
+        github_connected = True
+    elif existing_github_repo:
+        frontend_gh = dict(GitHubRepo=None, GitHubToken=None)
+        github_connected = True
+    else:
+        frontend_gh = dict(GitHubRepo='', GitHubToken='')
+        github_connected = False
+    show_plan(plan(names, waf=args.waf, repo=repo, has_github_token=github_connected), names, out)
     if existing:
         out('This account already has this deployment: each stack change will be shown and confirmed.')
     elif not args.yes and ask('Create everything above? [y/N] ').strip().lower() != 'y':
@@ -684,7 +703,6 @@ def deploy(aws, names, args, ask, out, tools):
         bootstrap = run(names.bootstrap, 'infra/account/bootstrap.yaml', dict(
             Prefix=names.prefix, GitHubRepo=repo, CreateOidcProvider='false' if oidc_exists else 'true'))
         deploy_role_name = bootstrap.get('DeployRoleName', names.deploy_role)
-    frontend_gh = dict(GitHubRepo=repo if github_token else '', GitHubToken=github_token)
     frontend = run(names.frontend, 'infra/account/frontend.yaml',
                    dict(Prefix=names.prefix, ConnectBackend='false', **frontend_gh))
     run(names.data, 'infra/account/data.yaml', dict(Prefix=names.prefix, DocumentOrigin=frontend['Origin']))
@@ -712,7 +730,7 @@ def deploy(aws, names, args, ask, out, tools):
     if args.waf:
         waf = run(names.waf, 'infra/account/waf.yaml', dict(Prefix=names.prefix), region=WAF_REGION)
         associate_waf(aws, waf['WebAclArn'], frontend['AppArn'], out)
-    publish_site(aws, names, tools, frontend['AppId'], out, github_connected=bool(github_token and repo))
+    publish_site(aws, names, tools, frontend['AppId'], out, github_connected=github_connected)
     tools.smoke(frontend['Origin'], password, out, bool(tu_version))
     switched = switch_github_variables(tools, repo, github_token, names, deploy_role_name, ask, out)
     out('')

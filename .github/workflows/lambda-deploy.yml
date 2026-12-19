@@ -106,9 +106,9 @@ jobs:
       contents: read
       id-token: write
     env:
-      AWS_DEPLOY_ACCOUNT_ID: ${{ vars.AWS_DEPLOY_ACCOUNT_ID }}
-      AWS_DEPLOY_ROLE_NAME: ${{ vars.AWS_DEPLOY_ROLE_NAME }}
-      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_DEPLOY_ACCOUNT_ID: ${{ vars.AWS_DEPLOY_ACCOUNT_ID || '781485979426' }}
+      AWS_DEPLOY_ROLE_NAME: ${{ vars.AWS_DEPLOY_ROLE_NAME || 'CSTUHubGitHubAuthDeployRole' }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
       AWS_PAGER: ''
       AWS_CLI_AUTO_PROMPT: 'off'
     steps:
@@ -136,9 +136,9 @@ jobs:
           path: ${{ runner.temp }}/node-packages
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_DEPLOY_ACCOUNT_ID }}:role/${{ vars.AWS_DEPLOY_ROLE_NAME }}
-          aws-region: ${{ vars.AWS_REGION }}
-          allowed-account-ids: ${{ vars.AWS_DEPLOY_ACCOUNT_ID }}
+          role-to-assume: arn:aws:iam::${{ env.AWS_DEPLOY_ACCOUNT_ID }}:role/${{ env.AWS_DEPLOY_ROLE_NAME }}
+          aws-region: ${{ env.AWS_REGION }}
+          allowed-account-ids: ${{ env.AWS_DEPLOY_ACCOUNT_ID }}
           role-duration-seconds: 900
           retry-max-attempts: 3
           role-session-name: github-${{ github.run_id }}

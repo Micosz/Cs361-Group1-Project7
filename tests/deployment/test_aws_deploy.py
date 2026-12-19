@@ -214,13 +214,18 @@ class Account(FakeAws):
                 'Action': 'Modify', 'LogicalResourceId': 'X', 'ResourceType': 'AWS::S3::Bucket'}}]}
         if operation == 'execute-change-set':
             name = option('--stack-name')
-            prev_params = self.stacks.get((region, name), {}).get('Parameters', [
+            prev_params = {p['ParameterKey']: p for p in self.stacks.get((region, name), {}).get('Parameters', [
                 {'ParameterKey': 'Prefix'}, {'ParameterKey': 'TuSecretVersion'},
-                {'ParameterKey': 'AlertEmail', 'ParameterValue': '****'}])
+                {'ParameterKey': 'AlertEmail', 'ParameterValue': '****'}])}
+            for p in self.pending.get((region, name), []):
+                if p.get('UsePreviousValue'):
+                    continue
+                prev_params[p['ParameterKey']] = {'ParameterKey': p['ParameterKey'],
+                                                  'ParameterValue': p.get('ParameterValue', '')}
             self.stacks[(region, name)] = {
                 'StackStatus': 'CREATE_COMPLETE',
                 'Outputs': self.outputs_for(name),
-                'Parameters': prev_params,
+                'Parameters': list(prev_params.values()),
             }
             return {}
         if operation == 'associate-web-acl':
@@ -351,6 +356,23 @@ class DeployTests(unittest.TestCase):
             'AWS_DEPLOY_ROLE_NAME': ('friend-user/cstu-fork', 'CSTUHubGitHubAuthDeployRole'),
             'AWS_REGION': ('friend-user/cstu-fork', 'ap-southeast-1'),
         })
+
+    def test_rerun_without_typing_a_github_token_keeps_existing_github_connection(self):
+        account = Account()
+        first_tools = FakeTools(repo='friend-user/cstu-fork')
+        code, text, _ = run_deploy([], account, [PASSWORD, EMAIL, 'ghp_synthetic_token', '', 'y', 'n'],
+                                   tools=first_tools)
+        self.assertEqual(code, 0, text)
+        second_tools = FakeTools(repo='friend-user/cstu-fork')
+        before = len(account.calls)
+        code, text, second_tools = run_deploy([], account, [PASSWORD, '', '', ''] + ['y'] * 5 + ['n'],
+                                              tools=second_tools)
+        self.assertEqual(code, 0, text)
+        frontend = {p['ParameterKey']: p for p in account.pending[('ap-southeast-1', 'cstuhub-frontend')]}
+        self.assertTrue(frontend['GitHubRepo'].get('UsePreviousValue'))
+        self.assertTrue(frontend['GitHubToken'].get('UsePreviousValue'))
+        self.assertNotIn(('build',), second_tools.done)
+        self.assertTrue(any(c[1] == 'start-job' for c in account.calls[before:]))
 
     def test_github_variable_api_failure_prints_manual_values_without_failing_deploy(self):
         account = Account()
@@ -649,11 +671,13 @@ class TemplateParityTests(unittest.TestCase):
         self.assertIn('lambda:UpdateFunctionCode', role)
         self.assertNotIn('lambda:UpdateFunctionConfiguration', role)
         workflow = (ROOT / '.github/workflows/lambda-deploy.yml').read_text()
-        self.assertNotIn('781485979426', workflow)
-        self.assertNotIn('CSTUHubGitHubAuthDeployRole', workflow)
-        self.assertIn('vars.AWS_DEPLOY_ACCOUNT_ID', workflow)
-        self.assertIn('vars.AWS_DEPLOY_ROLE_NAME', workflow)
-        self.assertIn('vars.AWS_REGION', workflow)
+        self.assertIn("vars.AWS_DEPLOY_ACCOUNT_ID || '781485979426'", workflow)
+        self.assertIn("vars.AWS_DEPLOY_ROLE_NAME || 'CSTUHubGitHubAuthDeployRole'", workflow)
+        self.assertIn("vars.AWS_REGION || 'ap-southeast-1'", workflow)
+        self.assertIn('env.AWS_DEPLOY_ACCOUNT_ID', workflow)
+        self.assertIn('env.AWS_DEPLOY_ROLE_NAME', workflow)
+        self.assertIn('env.AWS_REGION', workflow)
+        self.assertNotIn('arn:aws:iam::${{ vars.', workflow)
         _, frontend_sections = parse_cfn_sections('infra/account/frontend.yaml')
         self.assertIn('GitHubRepo', frontend_sections['Parameters'])
         self.assertIn('GitHubToken', frontend_sections['Parameters'])

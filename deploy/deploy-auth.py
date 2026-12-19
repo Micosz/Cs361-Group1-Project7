@@ -9,8 +9,8 @@ import re
 import subprocess
 import zipfile
 
-ACCOUNT = os.environ.get("AWS_DEPLOY_ACCOUNT_ID") or "781485979426"
-REGION = os.environ.get("AWS_REGION") or "ap-southeast-1"
+ACCOUNT = "781485979426"
+REGION = "ap-southeast-1"
 FUNCTION = "CSTUHubAuth"
 ARN = f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:{FUNCTION}"
 
