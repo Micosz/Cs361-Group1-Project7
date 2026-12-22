@@ -24,6 +24,9 @@
 
     .navbar > :is(.public-language, .tour-trigger, .manual-trigger) {
         max-inline-size: 160px;
+        /* Always clip: these stay collapsed for 300ms after the input blurs, and an unclipped
+           label would sit on top of Search and take the mouseup, losing the click. */
+        overflow: clip;
         transition: max-inline-size 320ms cubic-bezier(.22, 1, .36, 1),
             min-inline-size 320ms cubic-bezier(.22, 1, .36, 1),
             margin-inline-start 320ms cubic-bezier(.22, 1, .36, 1),
@@ -44,7 +47,6 @@
         padding-inline: 0;
         border-width: 0;
         opacity: 0;
-        overflow: clip;
         pointer-events: none;
         transition-delay: 0s;
     }
